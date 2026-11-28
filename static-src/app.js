@@ -4791,14 +4791,68 @@ function ensureArticleImageLightbox() {
   return modal;
 }
 
-function openArticleImageLightbox(src, alt) {
-  if (!src) return;
-  const modal = ensureArticleImageLightbox();
-  const img = modal.querySelector('.article-image-lightbox__img');
-  if (!img) return;
+function getArticleYouTubeVideo(href) {
+  if (!href) return null;
+  let url;
+  try {
+    url = new URL(href, document.baseURI);
+  } catch {
+    return null;
+  }
+  if (!['http:', 'https:'].includes(url.protocol)) return null;
 
-  img.src = src;
-  img.alt = alt || '';
+  let id = '';
+  let portrait = false;
+  if (url.hostname === 'youtu.be') {
+    id = url.pathname.match(/^\/([^/]+)\/?$/)?.[1] || '';
+  } else if (['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(url.hostname)) {
+    const shorts = url.pathname.match(/^\/shorts\/([^/]+)\/?$/);
+    portrait = Boolean(shorts);
+    id = shorts?.[1] || (url.pathname === '/watch' ? url.searchParams.get('v') : '');
+  }
+  return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? { id, portrait } : null;
+}
+
+function openArticleImageLightbox(src, alt, video) {
+  if (!src && !video) return;
+  const modal = ensureArticleImageLightbox();
+  const dialog = modal.querySelector('.article-image-lightbox__dialog');
+  const img = modal.querySelector('.article-image-lightbox__img');
+  if (!dialog || !img) return;
+
+  dialog.querySelector('.article-image-lightbox__video')?.remove();
+  dialog.setAttribute('aria-label', video ? '動画を再生' : '画像を拡大表示');
+  img.style.display = video ? 'none' : '';
+
+  if (video) {
+    img.removeAttribute('src');
+    const player = document.createElement('div');
+    player.className = 'article-image-lightbox__video';
+    player.style.cssText = 'display:grid;gap:8px;text-align:center';
+    player.style.width = video.portrait
+      ? 'min(88vw, 38vh, 420px)'
+      : 'min(88vw, 120vh, 900px)';
+
+    const iframe = document.createElement('iframe');
+    iframe.title = alt || 'YouTube 動画';
+    iframe.src = 'https://www.youtube.com/embed/' + video.id + '?playsinline=1';
+    iframe.allowFullscreen = true;
+    iframe.style.cssText = 'display:block;width:100%;border:0;aspect-ratio:' +
+      (video.portrait ? '9/16' : '16/9');
+
+    const fallback = document.createElement('a');
+    fallback.href = 'https://www.youtube.com/watch?v=' + video.id;
+    fallback.target = '_blank';
+    fallback.rel = 'noopener';
+    fallback.textContent = 'YouTubeで見る';
+    fallback.style.color = '#fff';
+
+    player.append(iframe, fallback);
+    dialog.appendChild(player);
+  } else {
+    img.src = src;
+    img.alt = alt || '';
+  }
   modal.classList.add('is-open');
   modal.setAttribute('aria-hidden', 'false');
   document.body.classList.add('article-image-lightbox-open');
@@ -4807,6 +4861,7 @@ function openArticleImageLightbox(src, alt) {
 function closeArticleImageLightbox() {
   const modal = document.getElementById('articleImageLightbox');
   if (!modal) return;
+  modal.querySelector('.article-image-lightbox__video')?.remove();
   modal.classList.remove('is-open');
   modal.setAttribute('aria-hidden', 'true');
   const img = modal.querySelector('.article-image-lightbox__img');
@@ -4866,7 +4921,21 @@ function enhanceArticleBodyImages(target, post) {
     // continues to be reflected on the frontend.
 
     const link = img.closest('a[href]');
-    const popupSrc = (link && link.getAttribute('href')) || img.getAttribute('src') || img.currentSrc || '';
+    const href = link?.getAttribute('href');
+    const video = getArticleYouTubeVideo(href);
+    let popupSrc = img.getAttribute('src') || img.currentSrc || '';
+    if (link && !video) {
+      popupSrc = '';
+      try {
+        const url = new URL(href, document.baseURI);
+        if (['http:', 'https:'].includes(url.protocol) &&
+            /\.(?:avif|gif|jpe?g|png|svg|webp)$/i.test(url.pathname)) {
+          popupSrc = url.href;
+        }
+      } catch {
+        // Leave unrecognized links to normal browser navigation.
+      }
+    }
     const popupAlt = img.getAttribute('alt') || post && post.title || '';
 
     figure.classList.remove('is-tappable');
@@ -4877,25 +4946,26 @@ function enhanceArticleBodyImages(target, post) {
     figure.onclick = null;
     figure.onkeydown = null;
 
-    if (tapAction !== 'popup' || !popupSrc) return;
+    if (tapAction !== 'popup' || (!popupSrc && !video)) return;
 
     figure.classList.add('is-tappable');
     img.classList.add('is-tappable');
     figure.setAttribute('role', 'button');
     figure.setAttribute('tabindex', '0');
-    figure.setAttribute('aria-label', '画像を拡大表示');
+    figure.setAttribute('aria-label', video ? '動画を再生' : '画像を拡大表示');
 
     const open = function (event) {
       if (event) {
         if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         event.stopPropagation();
       }
-      openArticleImageLightbox(popupSrc, popupAlt);
+      openArticleImageLightbox(popupSrc, popupAlt, video);
     };
 
-    figure.addEventListener('click', open);
-    figure.addEventListener('keydown', open);
+    figure.onclick = open;
+    figure.onkeydown = open;
 
     const popupLink = img.closest('a[href]');
     if (popupLink && figure.contains(popupLink)) {
