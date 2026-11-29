@@ -1338,11 +1338,18 @@ if (!class_exists('Member_Registration_Manager')) {
                 'newsletter_preference' => isset($profile[self::META_PREFIX . 'newsletter_preference']) ? $profile[self::META_PREFIX . 'newsletter_preference'] : '',
                 'paper'                 => $paper,
             );
-            if (strtolower(trim((string) ($member['paper'] ?? ''))) === 'ichigo'
+            $member_paper = strtolower(trim((string) ($member['paper'] ?? '')));
+            if (in_array($member_paper, array('tomato', 'ichigo'), true)
                 && ($params['update_ja_group_name'] ?? false) === true
                 && isset($params['ja_group_name'])
                 && is_string($params['ja_group_name'])) {
                 $update_data['ja_group_name'] = sanitize_text_field($params['ja_group_name']);
+            }
+            // Preserve fields not exposed by the Ichigo My Page form.
+            if ($member_paper === 'ichigo') {
+                foreach (array('gender', 'city', 'crop_2', 'future_crop') as $hidden_field) {
+                    unset($update_data[$hidden_field]);
+                }
             }
             if ($password !== '') {
                 $update_data['password_hash'] = wp_hash_password($password);
