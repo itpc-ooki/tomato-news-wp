@@ -1294,6 +1294,14 @@ if (!class_exists('Member_Registration_Manager')) {
                 'newsletter_preference' => isset($profile[self::META_PREFIX . 'newsletter_preference']) ? $profile[self::META_PREFIX . 'newsletter_preference'] : '',
                 'paper'                 => $paper,
             );
+
+            // Ichigo My Page does not expose these existing profile fields.
+            if (strtolower(trim((string) ($member['paper'] ?? ''))) === 'ichigo') {
+                foreach (array('gender', 'city', 'crop_2', 'future_crop') as $hidden_field) {
+                    unset($update_data[$hidden_field]);
+                }
+            }
+
             if ($password !== '') {
                 $update_data['password_hash'] = wp_hash_password($password);
             }
