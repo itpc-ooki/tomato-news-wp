@@ -1208,6 +1208,11 @@
       newsletter_preference,
       paper: String(user.paper || detectActivePaper() || 'tomato')
     };
+    const jaGroup = form.querySelector('#mypage-ja-group-name');
+    if (jaGroup && !jaGroup.disabled && jaGroup.value !== jaGroup.defaultValue) {
+      payload.ja_group_name = jaGroup.value;
+      payload.update_ja_group_name = true;
+    }
     if (pw) {
       payload.password = pw;
       payload.password_confirm = pwc;
@@ -1224,6 +1229,12 @@
 
     if (!result || !result.success || !result.user) {
       throw new Error('保存に失敗しました。');
+    }
+
+    if (payload.update_ja_group_name && typeof result.user.ja_group_name === 'string') {
+      const unchangedWhileSaving = jaGroup.value === payload.ja_group_name;
+      jaGroup.defaultValue = result.user.ja_group_name;
+      if (unchangedWhileSaving) jaGroup.value = result.user.ja_group_name;
     }
 
     setAuthSession(token, result.user);
@@ -1697,6 +1708,24 @@
       // Fill form with saved profile
       if (typeof window.TomatoAuth.prefillMypageForm === 'function'){
         window.TomatoAuth.prefillMypageForm(form, user);
+      }
+
+      var jaGroup = form.querySelector('#mypage-ja-group');
+      var jaGroupInput = form.querySelector('#mypage-ja-group-name');
+      function loadJaGroup(){
+        if (!jaGroup || !jaGroupInput || !jaGroupInput.disabled) return;
+        var profile = window.TomatoAuth.currentUser();
+        if (!profile || String(profile.paper || '').toLowerCase() !== 'ichigo') return;
+        if (typeof profile.ja_group_name !== 'string') return;
+        jaGroupInput.defaultValue = profile.ja_group_name;
+        jaGroupInput.value = profile.ja_group_name;
+        jaGroupInput.disabled = false;
+        jaGroup.hidden = false;
+        window.removeEventListener('authChanged', loadJaGroup);
+      }
+      if (jaGroup && jaGroupInput) {
+        window.addEventListener('authChanged', loadJaGroup);
+        loadJaGroup();
       }
 
       var radioItems = document.querySelectorAll('.radio-item');

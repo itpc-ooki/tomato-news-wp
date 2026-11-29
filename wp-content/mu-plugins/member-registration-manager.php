@@ -1292,6 +1292,12 @@ if (!class_exists('Member_Registration_Manager')) {
                 'newsletter_preference' => isset($profile[self::META_PREFIX . 'newsletter_preference']) ? $profile[self::META_PREFIX . 'newsletter_preference'] : '',
                 'paper'                 => $paper,
             );
+            if (strtolower(trim((string) ($member['paper'] ?? ''))) === 'ichigo'
+                && ($params['update_ja_group_name'] ?? false) === true
+                && isset($params['ja_group_name'])
+                && is_string($params['ja_group_name'])) {
+                $update_data['ja_group_name'] = sanitize_text_field($params['ja_group_name']);
+            }
             if ($password !== '') {
                 $update_data['password_hash'] = wp_hash_password($password);
             }
@@ -1381,6 +1387,7 @@ if (!class_exists('Member_Registration_Manager')) {
                 'prefecture'            => (string) $row['prefecture'],
                 'city'                  => (string) $row['city'],
                 'occupation'            => (string) $row['occupation'],
+                'ja_group_name'         => (string) ($row['ja_group_name'] ?? ''),
                 'farm_scale'            => (string) $row['farm_scale'],
                 'crop_1'                => (string) $row['crop_1'],
                 'crop_2'                => (string) $row['crop_2'],
