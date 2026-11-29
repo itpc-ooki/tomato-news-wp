@@ -1324,7 +1324,6 @@ if (!class_exists('Member_Registration_Manager')) {
                 'prefecture'            => isset($profile[self::META_PREFIX . 'prefecture']) ? $profile[self::META_PREFIX . 'prefecture'] : '',
                 'city'                  => isset($profile[self::META_PREFIX . 'city']) ? $profile[self::META_PREFIX . 'city'] : '',
                 'occupation'            => isset($profile[self::META_PREFIX . 'occupation']) ? $profile[self::META_PREFIX . 'occupation'] : '',
-                'ja_group_name'           => isset($profile[self::META_PREFIX . 'ja_group_name']) ? $profile[self::META_PREFIX . 'ja_group_name'] : '',
                 'farm_scale'            => isset($profile[self::META_PREFIX . 'farm_scale']) ? $profile[self::META_PREFIX . 'farm_scale'] : '',
                 'crop_1'                => isset($profile[self::META_PREFIX . 'crop_1']) ? $profile[self::META_PREFIX . 'crop_1'] : '',
                 'crop_2'                => isset($profile[self::META_PREFIX . 'crop_2']) ? $profile[self::META_PREFIX . 'crop_2'] : '',
@@ -1336,6 +1335,11 @@ if (!class_exists('Member_Registration_Manager')) {
 
             // Ichigo My Page does not expose these existing profile fields.
             if (strtolower(trim((string) ($member['paper'] ?? ''))) === 'ichigo') {
+                if (($params['update_ja_group_name'] ?? false) === true
+                    && isset($params['ja_group_name'])
+                    && is_string($params['ja_group_name'])) {
+                    $update_data['ja_group_name'] = sanitize_text_field($params['ja_group_name']);
+                }
                 foreach (array('gender', 'city', 'crop_2', 'future_crop') as $hidden_field) {
                     unset($update_data[$hidden_field]);
                 }
@@ -1435,6 +1439,7 @@ if (!class_exists('Member_Registration_Manager')) {
                 'prefecture'            => (string) $row['prefecture'],
                 'city'                  => (string) $row['city'],
                 'occupation'            => (string) $row['occupation'],
+                'ja_group_name'         => (string) ($row['ja_group_name'] ?? ''),
                 'farm_scale'            => (string) $row['farm_scale'],
                 'crop_1'                => (string) $row['crop_1'],
                 'crop_2'                => (string) $row['crop_2'],

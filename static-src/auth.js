@@ -1203,7 +1203,6 @@
     setValue(form, 'prefecture', user.prefecture);
     setValue(form, 'city', user.city);
     setRadio(form, 'occupation', user.occupation);
-    setValue(form, 'ja_group_name', user.ja_group_name);
     setValue(form, 'farm_scale', user.farm_scale);
     setValue(form, 'crop_1', user.crop_1);
     setValue(form, 'crop_2', user.crop_2);
@@ -1223,7 +1222,7 @@
     const prefecture = String(form.querySelector('[name="prefecture"]')?.value || '');
     const city = String(form.querySelector('[name="city"]')?.value || '');
     const occupation = String(form.querySelector('input[name="occupation"]:checked')?.value || '');
-    const ja_group_name = String(form.querySelector('[name="ja_group_name"]')?.value || '');
+    const jaGroup = form.querySelector('#mypage-ja-group-name');
     const farm_scale = String(form.querySelector('[name="farm_scale"]')?.value || '');
     const crop_1 = String(form.querySelector('[name="crop_1"]')?.value || '');
     const crop_2 = String(form.querySelector('[name="crop_2"]')?.value || '');
@@ -1248,7 +1247,6 @@
       prefecture,
       city,
       occupation,
-      ja_group_name,
       farm_scale,
       crop_1,
       crop_2,
@@ -1257,6 +1255,10 @@
       newsletter_preference,
       paper: String(user.paper || detectActivePaper() || 'tomato')
     };
+    if (jaGroup && !jaGroup.disabled && jaGroup.value !== jaGroup.defaultValue) {
+      payload.ja_group_name = jaGroup.value;
+      payload.update_ja_group_name = true;
+    }
     if (pw) {
       payload.password = pw;
       payload.password_confirm = pwc;
@@ -1277,6 +1279,12 @@
 
     if (getSessionSitePaper() && getAuthToken() !== token) {
       throw new Error('ログイン状態が変更されました。');
+    }
+
+    if (payload.update_ja_group_name && typeof result.user.ja_group_name === 'string') {
+      const unchangedWhileSaving = jaGroup.value === payload.ja_group_name;
+      jaGroup.defaultValue = result.user.ja_group_name;
+      if (unchangedWhileSaving) jaGroup.value = result.user.ja_group_name;
     }
 
     setAuthSession(token, result.user);
@@ -1783,9 +1791,21 @@
     }
 
     var jaGroup = document.getElementById('mypage-ja-group');
-    if (jaGroup) jaGroup.hidden = false;
-    var jaGroupName = form.querySelector('[name="ja_group_name"]');
-    if (jaGroupName) jaGroupName.placeholder = '例）JA○○ イチゴ部会';
+    var jaGroupName = form.querySelector('#mypage-ja-group-name');
+    if (jaGroup && jaGroupName) {
+      var loadJaGroup = function(){
+        var profile = window.TomatoAuth.currentUser();
+        if (!profile || String(profile.paper || '').toLowerCase() !== 'ichigo' ||
+            typeof profile.ja_group_name !== 'string') return;
+        jaGroupName.defaultValue = profile.ja_group_name;
+        jaGroupName.value = profile.ja_group_name;
+        jaGroupName.disabled = false;
+        jaGroup.hidden = false;
+        window.removeEventListener('authChanged', loadJaGroup);
+      };
+      window.addEventListener('authChanged', loadJaGroup);
+      loadJaGroup();
+    }
 
     var farmScale = form.querySelector('[name="farm_scale"]');
     if (farmScale) {
