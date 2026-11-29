@@ -17,15 +17,31 @@
     return 'production';
   }
 
+  // GA4/GTM 送信用の紙識別子。
+  // サイト内部の paper スラッグは 'ichigo' だが、PR会社様の GTM 発火条件・GA4 集計は
+  // 'strawberry' で組まれているため、計測レイヤーでのみ読み替える（内部スラッグは変更しない）。
+  const GA_PAPER_ALIASES = { ichigo: 'strawberry' };
+  const GTM_CONTAINER_BY_PAPER = {
+    tomato: 'GTM-MXB33P6X',
+    ichigo: 'GTM-WL8BLP2F'
+  };
+  const GTM_CONTAINER_DEFAULT = 'GTM-MXB33P6X';
+
+  function toGaPaper(paper){
+    const key = String(paper || 'tomato').toLowerCase();
+    return GA_PAPER_ALIASES[key] || key;
+  }
+
   function getGaContext(){
     return {
       environment: detectGaEnvironment(),
-      paper: String(detectActivePaper() || 'tomato').toLowerCase()
+      paper: toGaPaper(detectActivePaper() || 'tomato')
     };
   }
 
   function installTomatoGoogleTagManager(){
-    const containerId = 'GTM-MXB33P6X';
+    const activePaper = String(detectActivePaper() || 'tomato').toLowerCase();
+    const containerId = GTM_CONTAINER_BY_PAPER[activePaper] || GTM_CONTAINER_DEFAULT;
     try{
       window.dataLayer = window.dataLayer || [];
 
@@ -142,11 +158,13 @@
       window.dataLayer = window.dataLayer || [];
       const email = normalizeEmail(user && user.email ? user.email : '');
       const gaContext = getGaContext();
+      const internalPaper = String((user && user.paper) || detectActivePaper() || 'tomato').toLowerCase();
       const payload = {
         event: 'registration_complete',
-        registration_type: 'tomato_member',
+        // イチゴ新聞は PR会社様仕様（registration_type: 'member' / paper: 'strawberry'）に合わせる
+        registration_type: internalPaper === 'ichigo' ? 'member' : 'tomato_member',
         environment: gaContext.environment,
-        paper: String((user && user.paper) || gaContext.paper || 'tomato').toLowerCase()
+        paper: toGaPaper(internalPaper)
       };
 
       if (email) {
