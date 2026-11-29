@@ -1983,10 +1983,13 @@ var currentStep = 1;
             });
 
             // フォーム送信処理
-            document.getElementById('registrationForm').addEventListener('submit', function(e) {
-                e.preventDefault();
-                submitForm();
-            });
+            var legacyRegistrationForm = document.getElementById('registrationForm');
+            if (legacyRegistrationForm) {
+                legacyRegistrationForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    submitForm();
+                });
+            }
         });
 
         function updateProgressBar() {
