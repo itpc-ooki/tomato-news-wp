@@ -1308,7 +1308,7 @@
   try {
     const token = getAuthToken();
     const cached = getCachedCurrentUser();
-    const needsJaGroup = getSessionSitePaper() === 'ichigo' && cached &&
+    const needsJaGroup = getSessionSitePaper() && cached &&
       typeof cached.ja_group_name !== 'string';
     if (token && (!cached || needsJaGroup)) {
       refreshCurrentUser().catch(function(){
@@ -1790,23 +1790,6 @@
       }).join('');
     }
 
-    var jaGroup = document.getElementById('mypage-ja-group');
-    var jaGroupName = form.querySelector('#mypage-ja-group-name');
-    if (jaGroup && jaGroupName) {
-      var loadJaGroup = function(){
-        var profile = window.TomatoAuth.currentUser();
-        if (!profile || String(profile.paper || '').toLowerCase() !== 'ichigo' ||
-            typeof profile.ja_group_name !== 'string') return;
-        jaGroupName.defaultValue = profile.ja_group_name;
-        jaGroupName.value = profile.ja_group_name;
-        jaGroupName.disabled = false;
-        jaGroup.hidden = false;
-        window.removeEventListener('authChanged', loadJaGroup);
-      };
-      window.addEventListener('authChanged', loadJaGroup);
-      loadJaGroup();
-    }
-
     var farmScale = form.querySelector('[name="farm_scale"]');
     if (farmScale) {
       farmScale.required = false;
@@ -1819,6 +1802,27 @@
       var crop1Label = crop1.closest('.form-group')?.querySelector('.form-label');
       if (crop1Label) crop1Label.innerHTML = '栽培品目<span class="optional">（任意）</span>';
     }
+  }
+
+  function configureJaGroupMypage(form){
+    var group = form.querySelector('#mypage-ja-group');
+    var input = form.querySelector('#mypage-ja-group-name');
+    if (!group || !input) return;
+
+    function loadJaGroup(){
+      var profile = window.TomatoAuth.currentUser();
+      var paper = String(profile && profile.paper || '').trim().toLowerCase();
+      if ((paper !== 'tomato' && paper !== 'ichigo') ||
+          typeof profile.ja_group_name !== 'string') return;
+      input.placeholder = paper === 'tomato' ? '例）JA○○ トマト部会' : '例）JA○○ イチゴ部会';
+      input.defaultValue = profile.ja_group_name;
+      input.value = profile.ja_group_name;
+      input.disabled = false;
+      group.hidden = false;
+      window.removeEventListener('authChanged', loadJaGroup);
+    }
+    window.addEventListener('authChanged', loadJaGroup);
+    loadJaGroup();
   }
 
   function initMypage(){
@@ -1838,6 +1842,7 @@
       }
 
       configureIchigoMypage(form, user);
+      configureJaGroupMypage(form);
 
       // Fill form with saved profile
       if (typeof window.TomatoAuth.prefillMypageForm === 'function'){
