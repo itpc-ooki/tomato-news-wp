@@ -1213,8 +1213,9 @@ if (!class_exists('Member_Registration_Manager')) {
                 return new WP_REST_Response(array('success' => false, 'message' => 'メールアドレスまたはパスワードが違います。'), 401);
             }
 
-            if (!empty($member['paper'])) {
-                $paper = $this->sanitize_paper_slug($member['paper']);
+            $member_paper = strtolower(trim((string) ($member['paper'] ?? '')));
+            if ($member_paper === '' || $member_paper !== $paper) {
+                return new WP_REST_Response(array('success' => false, 'message' => 'メールアドレスまたはパスワードが違います。'), 401);
             }
 
             $token_bundle = $this->issue_auth_token((int) $member['id']);
