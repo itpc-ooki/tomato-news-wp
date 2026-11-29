@@ -68,6 +68,12 @@ if (!class_exists('Member_Registration_Manager')) {
                 'permission_callback' => '__return_true',
             ));
 
+            register_rest_route('tomato-members/v1', '/logout', array(
+                'methods'             => 'POST',
+                'callback'            => array($this, 'handle_logout'),
+                'permission_callback' => '__return_true',
+            ));
+
             register_rest_route('tomato-members/v1', '/profile', array(
                 'methods'             => 'POST',
                 'callback'            => array($this, 'handle_profile'),
@@ -1213,6 +1219,7 @@ if (!class_exists('Member_Registration_Manager')) {
                 return new WP_REST_Response(array('success' => false, 'message' => 'メールアドレスまたはパスワードが違います。'), 401);
             }
 
+            $paper = $this->session_paper_from_request($request) ?: $paper;
             $member_paper = strtolower(trim((string) ($member['paper'] ?? '')));
             if ($member_paper === '' || $member_paper !== $paper) {
                 return new WP_REST_Response(array('success' => false, 'message' => 'メールアドレスまたはパスワードが違います。'), 401);
@@ -1241,6 +1248,38 @@ if (!class_exists('Member_Registration_Manager')) {
                 'user'    => $this->build_member_user_payload($member, $paper),
             ), 200);
         }
+        public function handle_logout(WP_REST_Request $request) {
+            if ($this->session_paper_from_request($request) === '') {
+                return new WP_REST_Response(array('success' => false), 404);
+            }
+
+            global $wpdb;
+            $member = $this->authenticate_member_from_request($request);
+            if (is_wp_error($member)) {
+                if (!empty($wpdb->last_error)) {
+                    return new WP_REST_Response(array('success' => false), 503);
+                }
+                if ($member->get_error_code() === 'member_paper_mismatch') {
+                    return new WP_REST_Response(array('success' => false), 401);
+                }
+                return new WP_REST_Response(array('success' => true), 200);
+            }
+
+            // Only revoke the token validated for this request.
+            $result = $wpdb->update(
+                $this->get_members_table_name(),
+                array('auth_token_hash' => '', 'auth_token_expires' => 0),
+                array('id' => (int) $member['id'], 'auth_token_hash' => (string) $member['auth_token_hash']),
+                array('%s', '%d'),
+                array('%d', '%s')
+            );
+
+            if ($result === false) {
+                return new WP_REST_Response(array('success' => false), 500);
+            }
+            return new WP_REST_Response(array('success' => true), 200);
+        }
+
         public function handle_profile(WP_REST_Request $request) {
             $member = $this->authenticate_member_from_request($request);
             if (is_wp_error($member)) {
@@ -1276,7 +1315,7 @@ if (!class_exists('Member_Registration_Manager')) {
             }
 
             $profile = $this->extract_profile_fields($params);
-            $paper = $this->resolve_paper($params, $request);
+            $paper = $this->session_paper_from_request($request) ?: $this->resolve_paper($params, $request);
 
             $update_data = array(
                 'email'                 => $email,
@@ -1348,6 +1387,11 @@ if (!class_exists('Member_Registration_Manager')) {
             $member = $this->find_member_by_auth_token($token);
             if (!$member) {
                 return new WP_Error('member_auth_invalid', 'ログイン状態を確認できませんでした。');
+            }
+
+            $site_paper = $this->session_paper_from_request($request);
+            if (!$this->member_matches_session_paper($member, $site_paper)) {
+                return new WP_Error('member_paper_mismatch', 'ログイン状態を確認できませんでした。');
             }
 
             if ((int) $member['auth_token_expires'] <= 0 || (int) $member['auth_token_expires'] < time()) {
@@ -1769,6 +1813,17 @@ HTML;
             }
 
             return 'https://' . $paper . '.agrinews.jp/';
+        }
+
+        private function session_paper_from_request(WP_REST_Request $request) {
+            $host = strtolower(trim((string) ($request->get_header('host') ?: ($_SERVER['HTTP_HOST'] ?? ''))));
+            return preg_match('/^(?:stg-)?(tomato|ichigo)\.agrinews\.jp(?::[0-9]+)?$/D', $host, $matches)
+                ? $matches[1]
+                : '';
+        }
+
+        private function member_matches_session_paper(array $member, $paper) {
+            return $paper === '' || strtolower(trim((string) ($member['paper'] ?? ''))) === $paper;
         }
 
         private function resolve_paper(array $params, WP_REST_Request $request) {
