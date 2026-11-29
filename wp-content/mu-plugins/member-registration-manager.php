@@ -1333,13 +1333,16 @@ if (!class_exists('Member_Registration_Manager')) {
                 'paper'                 => $paper,
             );
 
+            $member_paper = strtolower(trim((string) ($member['paper'] ?? '')));
+            if (in_array($member_paper, array('tomato', 'ichigo'), true)
+                && ($params['update_ja_group_name'] ?? false) === true
+                && isset($params['ja_group_name'])
+                && is_string($params['ja_group_name'])) {
+                $update_data['ja_group_name'] = sanitize_text_field($params['ja_group_name']);
+            }
+
             // Ichigo My Page does not expose these existing profile fields.
-            if (strtolower(trim((string) ($member['paper'] ?? ''))) === 'ichigo') {
-                if (($params['update_ja_group_name'] ?? false) === true
-                    && isset($params['ja_group_name'])
-                    && is_string($params['ja_group_name'])) {
-                    $update_data['ja_group_name'] = sanitize_text_field($params['ja_group_name']);
-                }
+            if ($member_paper === 'ichigo') {
                 foreach (array('gender', 'city', 'crop_2', 'future_crop') as $hidden_field) {
                     unset($update_data[$hidden_field]);
                 }
