@@ -241,9 +241,12 @@
   }
 
   function getGaContext() {
+    var paper = detectGaPaper();
+    // 広告会社側のGTM/GA4定義に合わせ、計測上はいちご新聞を strawberry に統一する。
+    if (paper === 'ichigo') paper = 'strawberry';
     return {
       environment: detectGaEnvironment(),
-      paper: detectGaPaper()
+      paper: paper
     };
   }
 
