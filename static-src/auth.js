@@ -17,15 +17,31 @@
     return 'production';
   }
 
+  // GA4/GTM 送信用の紙識別子。
+  // サイト内部の paper スラッグは 'ichigo' だが、PR会社様の GTM 発火条件・GA4 集計は
+  // 'strawberry' で組まれているため、計測レイヤーでのみ読み替える（内部スラッグは変更しない）。
+  const GA_PAPER_ALIASES = { ichigo: 'strawberry' };
+  const GTM_CONTAINER_BY_PAPER = {
+    tomato: 'GTM-MXB33P6X',
+    ichigo: 'GTM-WL8BLP2F'
+  };
+  const GTM_CONTAINER_DEFAULT = 'GTM-MXB33P6X';
+
+  function toGaPaper(paper){
+    const key = String(paper || 'tomato').toLowerCase();
+    return GA_PAPER_ALIASES[key] || key;
+  }
+
   function getGaContext(){
     return {
       environment: detectGaEnvironment(),
-      paper: String(detectActivePaper() || 'tomato').toLowerCase()
+      paper: toGaPaper(detectActivePaper() || 'tomato')
     };
   }
 
   function installTomatoGoogleTagManager(){
-    const containerId = 'GTM-MXB33P6X';
+    const activePaper = String(detectActivePaper() || 'tomato').toLowerCase();
+    const containerId = GTM_CONTAINER_BY_PAPER[activePaper] || GTM_CONTAINER_DEFAULT;
     try{
       window.dataLayer = window.dataLayer || [];
 
@@ -95,7 +111,7 @@
 
   function getCachedCurrentUser(){
     const user = readJsonStorage(CURRENT_USER_KEY);
-    return user && typeof user === 'object' ? user : null;
+    return user && typeof user === 'object' && sessionUserMatchesSite(user) ? user : null;
   }
 
   function getAuthToken(){
@@ -142,11 +158,13 @@
       window.dataLayer = window.dataLayer || [];
       const email = normalizeEmail(user && user.email ? user.email : '');
       const gaContext = getGaContext();
+      const internalPaper = String((user && user.paper) || detectActivePaper() || 'tomato').toLowerCase();
       const payload = {
         event: 'registration_complete',
-        registration_type: 'tomato_member',
+        // イチゴ新聞は PR会社様仕様（registration_type: 'member' / paper: 'strawberry'）に合わせる
+        registration_type: internalPaper === 'ichigo' ? 'member' : 'tomato_member',
         environment: gaContext.environment,
-        paper: String((user && user.paper) || gaContext.paper || 'tomato').toLowerCase()
+        paper: toGaPaper(internalPaper)
       };
 
       if (email) {
@@ -160,8 +178,31 @@
 
   window.pushRegistrationCompleteEvent = pushRegistrationCompleteEvent;
 
+  let logoutInFlight = null;
+
   function logout(){
-    clearAuthSession();
+    const token = getAuthToken();
+    if (!getSessionSitePaper() || !token) {
+      clearAuthSession();
+      return Promise.resolve(true);
+    }
+    if (logoutInFlight && logoutInFlight.token === token) return logoutInFlight.promise;
+
+    const promise = submitMemberEndpoint('tomato-members/v1/logout', {}, {
+      actionLabel: 'ログアウト',
+      timeoutMs: 4500,
+      noCandidateMessage: 'ログアウトAPIの送信先が見つかりません。',
+      headers: { 'Authorization': 'Bearer ' + token }
+    }).then(function(result){
+      if (!result || !result.success) throw new Error('ログアウトできませんでした。');
+      if (getAuthToken() !== token) return false;
+      clearAuthSession();
+      return true;
+    }).finally(function(){
+      if (logoutInFlight && logoutInFlight.promise === promise) logoutInFlight = null;
+    });
+    logoutInFlight = { token, promise };
+    return promise;
   }
 
   function passwordPatternOk(pw){
@@ -394,11 +435,27 @@
     });
   }
 
+  function getSessionSitePaper(){
+    const host = String(window.location.hostname || '').toLowerCase();
+    const match = host.match(/^(?:stg-)?(tomato|ichigo)\.agrinews\.jp$/);
+    return match ? match[1] : '';
+  }
+
+  function sessionUserMatchesSite(user){
+    const paper = getSessionSitePaper();
+    return !paper || String(user && user.paper || '').trim().toLowerCase() === paper;
+  }
+
   function getMemberApiCandidates(endpointPath){
     const seen = new Set();
     const urls = [];
     const suffix = String(endpointPath || '').trim().replace(/^\/+/, '');
     if (!suffix) return urls;
+
+    if (getSessionSitePaper() &&
+        /^tomato-members\/v1\/(?:login|me|profile|logout)$/.test(suffix)) {
+      return ['/wp-json/' + suffix];
+    }
 
     function addUrl(url){
       const value = String(url || '').trim();
@@ -647,6 +704,7 @@
             prefecture: payload.prefecture,
             city: payload.city,
             occupation: payload.occupation,
+            ja_group_name: payload.ja_group_name,
             farm_scale: payload.farm_scale,
             crop_1: payload.crop_1,
             crop_2: payload.crop_2,
@@ -906,6 +964,7 @@
       prefecture: String(formData.get('prefecture') || ''),
       city: String(formData.get('city') || ''),
       occupation: String(formData.get('occupation') || ''),
+      ja_group_name: String(formData.get('ja_group_name') || ''),
       farm_scale: String(formData.get('farm_scale') || ''),
       crop_1: String(formData.get('crop_1') || ''),
       crop_2: String(formData.get('crop_2') || ''),
@@ -993,6 +1052,7 @@
       prefecture: String(returnedUser.prefecture || payload.prefecture || ''),
       city: String(returnedUser.city || payload.city || ''),
       occupation: String(returnedUser.occupation || payload.occupation || ''),
+      ja_group_name: String(returnedUser.ja_group_name || payload.ja_group_name || ''),
       farm_scale: String(returnedUser.farm_scale || payload.farm_scale || ''),
       crop_1: String(returnedUser.crop_1 || payload.crop_1 || ''),
       crop_2: String(returnedUser.crop_2 || payload.crop_2 || ''),
@@ -1070,7 +1130,7 @@
     const result = await submitMemberEndpoint('tomato-members/v1/login', {
       email: e,
       password: pw,
-      paper: detectActivePaper(),
+      paper: getSessionSitePaper() || detectActivePaper(),
       remember: !!remember
     }, {
       actionLabel: 'ログイン',
@@ -1079,6 +1139,9 @@
     });
 
     if (!result || !result.success || !result.user || !result.token) {
+      throw new Error('ログインに失敗しました。入力内容をご確認ください。');
+    }
+    if (!sessionUserMatchesSite(result.user)) {
       throw new Error('ログインに失敗しました。入力内容をご確認ください。');
     }
 
@@ -1101,7 +1164,8 @@
         'Authorization': 'Bearer ' + token
       }
     });
-    if (!result || !result.success || !result.user) {
+    if (getSessionSitePaper() && getAuthToken() !== token) return null;
+    if (!result || !result.success || !result.user || !sessionUserMatchesSite(result.user)) {
       clearAuthSession();
       return null;
     }
@@ -1208,6 +1272,11 @@
       newsletter_preference,
       paper: String(user.paper || detectActivePaper() || 'tomato')
     };
+    const jaGroup = form.querySelector('#mypage-ja-group-name');
+    if (jaGroup && !jaGroup.disabled && jaGroup.value !== jaGroup.defaultValue) {
+      payload.ja_group_name = jaGroup.value;
+      payload.update_ja_group_name = true;
+    }
     if (pw) {
       payload.password = pw;
       payload.password_confirm = pwc;
@@ -1226,6 +1295,16 @@
       throw new Error('保存に失敗しました。');
     }
 
+    if (getSessionSitePaper() && getAuthToken() !== token) {
+      throw new Error('ログイン状態が変更されました。');
+    }
+
+    if (payload.update_ja_group_name && typeof result.user.ja_group_name === 'string') {
+      const unchangedWhileSaving = jaGroup.value === payload.ja_group_name;
+      jaGroup.defaultValue = result.user.ja_group_name;
+      if (unchangedWhileSaving) jaGroup.value = result.user.ja_group_name;
+    }
+
     setAuthSession(token, result.user);
     return result.user;
   }
@@ -1233,6 +1312,7 @@
   global.TomatoAuth = {
     login,
     logout,
+    sessionSitePaper: getSessionSitePaper,
     currentUser,
     refreshCurrentUser,
     requireLogin,
@@ -1244,8 +1324,14 @@
   };
 
   try {
-    if (getAuthToken() && !getCachedCurrentUser()) {
-      refreshCurrentUser().catch(function(){ clearAuthSession(); });
+    const token = getAuthToken();
+    const cached = getCachedCurrentUser();
+    const needsJaGroup = getSessionSitePaper() && cached &&
+      typeof cached.ja_group_name !== 'string';
+    if (token && (!cached || needsJaGroup)) {
+      refreshCurrentUser().catch(function(){
+        if (!cached && getAuthToken() === token) clearAuthSession();
+      });
     }
   } catch (_e) {}
 })(window);
@@ -1343,8 +1429,12 @@
         if (btn.textContent !== 'ログアウト') btn.textContent = 'ログアウト';
         btn.href = 'javascript:void(0)';
         btn.onclick = function(){
-          TomatoAuth.logout();
-          location.href = `${root}${paper}/index.html`;
+          const logoutPaper = TomatoAuth.sessionSitePaper() || paper;
+          TomatoAuth.logout().then(function(loggedOut){
+            if (loggedOut) location.href = `${root}${logoutPaper}/index.html`;
+          }).catch(function(){
+            window.alert('ログアウトできませんでした。時間をおいて再度お試しください。');
+          });
           return false;
         };
       } else {
@@ -1678,6 +1768,60 @@
    - Saves updates via WordPress REST API
 */
 (function(){
+  function configureIchigoMypage(form, user){
+    var paper = String((user && user.paper) || (window.__detectPaper ? window.__detectPaper() : '') || 'tomato').toLowerCase();
+    if (paper !== 'ichigo') return;
+
+    document.title = 'マイページ | イチゴ新聞';
+
+    var nickname = form.querySelector('[name="nickname"]');
+    if (nickname) nickname.placeholder = 'イチゴ太郎';
+
+    ['gender', 'city', 'crop_2', 'future_crop'].forEach(function(name){
+      var field = form.querySelector('[name="' + name + '"]');
+      var group = field ? field.closest('.form-group') : null;
+      if (group) group.hidden = true;
+      form.querySelectorAll('[name="' + name + '"]').forEach(function(input){
+        input.required = false;
+      });
+    });
+
+    var occupation = form.querySelector('input[name="occupation"]');
+    var occupationGroup = occupation ? occupation.closest('.radio-group') : null;
+    if (occupationGroup) {
+      var occupations = [
+        '専業農家（イチゴ）',
+        '専業農家（それ以外の品目）',
+        '農業法人（イチゴ）',
+        '農業法人（それ以外の品目）',
+        '兼業農家',
+        'JA営農指導員',
+        '農業普及指導員',
+        '研究職',
+        'その他'
+      ];
+      occupationGroup.innerHTML = occupations.map(function(value, index){
+        var label = value === 'その他'
+          ? 'その他（会社員・団体職員・公務員・学生など）'
+          : value;
+        return '<label class="radio-item"><input type="radio" name="occupation" value="' + value + '"' + (index === 0 ? ' required' : '') + '><span>' + label + '</span></label>';
+      }).join('');
+    }
+
+    var farmScale = form.querySelector('[name="farm_scale"]');
+    if (farmScale) {
+      farmScale.required = false;
+      var farmScaleLabel = farmScale.closest('.form-group')?.querySelector('.form-label');
+      if (farmScaleLabel) farmScaleLabel.innerHTML = '営農規模<span class="optional">（任意）</span>';
+    }
+
+    var crop1 = form.querySelector('[name="crop_1"]');
+    if (crop1) {
+      var crop1Label = crop1.closest('.form-group')?.querySelector('.form-label');
+      if (crop1Label) crop1Label.innerHTML = '栽培品目<span class="optional">（任意）</span>';
+    }
+  }
+
   function initMypage(){
     var form = document.getElementById('mypageForm');
     if (!form) return;
@@ -1694,9 +1838,31 @@
         return;
       }
 
+      configureIchigoMypage(form, user);
+
       // Fill form with saved profile
       if (typeof window.TomatoAuth.prefillMypageForm === 'function'){
         window.TomatoAuth.prefillMypageForm(form, user);
+      }
+
+      var jaGroup = form.querySelector('#mypage-ja-group');
+      var jaGroupInput = form.querySelector('#mypage-ja-group-name');
+      function loadJaGroup(){
+        if (!jaGroup || !jaGroupInput || !jaGroupInput.disabled) return;
+        var profile = window.TomatoAuth.currentUser();
+        var paper = String(profile && profile.paper || '').trim().toLowerCase();
+        if ((paper !== 'tomato' && paper !== 'ichigo') ||
+            typeof profile.ja_group_name !== 'string') return;
+        jaGroupInput.placeholder = paper === 'tomato' ? '例）JA○○ トマト部会' : '例）JA○○ イチゴ部会';
+        jaGroupInput.defaultValue = profile.ja_group_name;
+        jaGroupInput.value = profile.ja_group_name;
+        jaGroupInput.disabled = false;
+        jaGroup.hidden = false;
+        window.removeEventListener('authChanged', loadJaGroup);
+      }
+      if (jaGroup && jaGroupInput) {
+        window.addEventListener('authChanged', loadJaGroup);
+        loadJaGroup();
       }
 
       var radioItems = document.querySelectorAll('.radio-item');
@@ -1898,10 +2064,13 @@ var currentStep = 1;
             });
 
             // フォーム送信処理
-            document.getElementById('registrationForm').addEventListener('submit', function(e) {
-                e.preventDefault();
-                submitForm();
-            });
+            var legacyRegistrationForm = document.getElementById('registrationForm');
+            if (legacyRegistrationForm) {
+                legacyRegistrationForm.addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    submitForm();
+                });
+            }
         });
 
         function updateProgressBar() {
