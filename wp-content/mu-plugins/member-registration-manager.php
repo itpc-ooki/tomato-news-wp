@@ -689,7 +689,16 @@ if (!class_exists('Member_Registration_Manager')) {
             return null;
         }
 
-        private function find_member_by_auth_token($token) {
+        private function find_member_by_auth_token($token, $member_id = null) {
+            // The member ID selects a row. The bearer token still authenticates it.
+            if ($member_id !== null) {
+                $id = filter_var($member_id, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+                $member = $id === false ? null : $this->get_member_by_id($id);
+                return $member && !empty($member['auth_token_hash']) && wp_check_password($token, $member['auth_token_hash'])
+                    ? $member
+                    : null;
+            }
+
             global $wpdb;
             $this->ensure_members_table();
             $table = $this->get_members_table_name();
@@ -1497,7 +1506,7 @@ if (!class_exists('Member_Registration_Manager')) {
                 return new WP_Error('member_auth_required', 'ログインが必要です。');
             }
 
-            $member = $this->find_member_by_auth_token($token);
+            $member = $this->find_member_by_auth_token($token, $request->get_param('member_id'));
             if (!$member) {
                 return new WP_Error('member_auth_invalid', 'ログイン状態を確認できませんでした。');
             }
