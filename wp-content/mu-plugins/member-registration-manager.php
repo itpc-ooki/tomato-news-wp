@@ -1790,7 +1790,7 @@ HTML;
             $home = trailingslashit(home_url('/'));
             // Only use the incoming public host to determine the environment, never the target paper.
             $request_host = strtolower(trim((string) ($_SERVER['HTTP_HOST'] ?? '')));
-            if (preg_match('/^(stg-)?(tomato|ichigo|leek)\.agrinews\.jp(?::[0-9]+)?$/D', $request_host, $matches)) {
+            if (preg_match('/^(stg-)?(tomato|ichigo)\.agrinews\.jp(?::[0-9]+)?$/D', $request_host, $matches)) {
                 return 'https://' . ($matches[1] ?? '') . $paper . '.agrinews.jp/static/account/login.html';
             }
             if (!$host) {
@@ -1926,7 +1926,7 @@ HTML;
 
         private function session_paper_from_request(WP_REST_Request $request) {
             $host = strtolower(trim((string) ($request->get_header('host') ?: ($_SERVER['HTTP_HOST'] ?? ''))));
-            return preg_match('/^(?:stg-)?(tomato|ichigo|leek)\.agrinews\.jp(?::[0-9]+)?$/D', $host, $matches)
+            return preg_match('/^(?:stg-)?(tomato|ichigo)\.agrinews\.jp(?::[0-9]+)?$/D', $host, $matches)
                 ? $matches[1]
                 : '';
         }
@@ -2008,7 +2008,7 @@ HTML;
                 }
             }
 
-            return array_values(array_unique(array_filter(array_merge(array('tomato', 'ichigo', 'leek'), $papers))));
+            return array_values(array_unique(array_filter(array_merge(array('tomato', 'ichigo'), $papers))));
         }
 
         private function sanitize_paper_slug($paper) {
@@ -2061,7 +2061,7 @@ HTML;
         private function get_paper_label($paper) {
             $map = array(
                 'tomato'     => 'トマト新聞',
-                'leek'       => 'ねぎ新聞',
+                'leek'       => 'リーク新聞',
                 'ichigo' => 'イチゴ新聞',
             );
             if (isset($map[$paper])) {
