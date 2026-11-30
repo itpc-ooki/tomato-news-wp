@@ -365,6 +365,7 @@
   }
 
   function getRegisterApiCandidates(){
+    if (getSessionSitePaper()) return ['/wp-json/tomato-members/v1/register'];
     const seen = new Set();
     const urls = [];
 
@@ -453,7 +454,7 @@
     if (!suffix) return urls;
 
     if (getSessionSitePaper() &&
-        /^tomato-members\/v1\/(?:login|me|profile|logout)$/.test(suffix)) {
+        /^tomato-members\/v1\/(?:login|me|profile|logout|password-reset\/(?:request|confirm))$/.test(suffix)) {
       return ['/wp-json/' + suffix];
     }
 
@@ -789,7 +790,7 @@
       }
     }
 
-    if (allowFormFallback && isStaticFrontendRequestContext() && sawCloudFront403) {
+    if (!getSessionSitePaper() && allowFormFallback && isStaticFrontendRequestContext() && sawCloudFront403) {
       const formCandidates = buildFormPostCandidatesForEndpoint(endpointPath);
       let lastErr = null;
       for (let i = 0; i < formCandidates.length; i++) {
@@ -884,6 +885,9 @@
 
 
   function detectActivePaper(){
+    const sitePaper = getSessionSitePaper();
+    if (sitePaper) return sitePaper;
+
     try{
       const sp = new URLSearchParams(window.location.search || '');
       const paper = String(sp.get('paper') || sp.get('p') || '').toLowerCase();
@@ -1030,7 +1034,7 @@
     }
 
     if (!apiData || apiData.success !== true) {
-      if (isStaticFrontendRequestContext() && sawCloudFront403) {
+      if (!getSessionSitePaper() && isStaticFrontendRequestContext() && sawCloudFront403) {
         try{
           apiData = await submitRegistrationViaFormFallback(payload);
         }catch(formErr){
@@ -1071,7 +1075,7 @@
   async function requestPasswordReset(email, paper){
     const payload = {
       email: normalizeEmail(email),
-      paper: String(paper || detectActivePaper() || 'tomato')
+      paper: String(getSessionSitePaper() || paper || detectActivePaper() || 'tomato')
     };
 
     if (!payload.email) {
@@ -1092,7 +1096,7 @@
       key: String(params && params.key || ''),
       password: String(params && params.password || ''),
       password_confirm: String(params && params.password_confirm || ''),
-      paper: String(params && params.paper || detectActivePaper() || 'tomato')
+      paper: String(getSessionSitePaper() || (params && params.paper) || detectActivePaper() || 'tomato')
     };
 
     const result = await submitMemberEndpoint('tomato-members/v1/password-reset/confirm', payload, {
@@ -1284,7 +1288,7 @@
 
     const result = await submitMemberEndpoint('tomato-members/v1/profile', payload, {
       actionLabel: '会員情報更新',
-      timeoutMs: pw ? 15000 : 4500,
+      timeoutMs: pw || email !== user.email ? 15000 : 4500,
       noCandidateMessage: '会員情報更新APIの送信先が見つかりません。',
       headers: {
         'Authorization': 'Bearer ' + token
@@ -1306,7 +1310,7 @@
     }
 
     setAuthSession(token, result.user);
-    return result.user;
+    return Object.assign({}, result.user, { profileSaveMessage: result.email_changed ? result.message : '' });
   }
 
   global.TomatoAuth = {
@@ -1381,6 +1385,8 @@
   }
 
   function detectPaper(){
+    const sitePaper = window.TomatoAuth?.sessionSitePaper?.();
+    if (sitePaper) return sitePaper;
     try {
       const qp = new URLSearchParams(location.search).get('paper');
       if (qp) return qp;
@@ -1497,6 +1503,8 @@
   const allowed = ['tomato','leek','ichigo'];
 
   function detectPaper(){
+    const sitePaper = window.TomatoAuth?.sessionSitePaper?.();
+    if (sitePaper) return sitePaper;
     try{
       const sp = new URLSearchParams(location.search || '');
       const p = String(sp.get('paper') || sp.get('p') || '').toLowerCase();
@@ -1615,10 +1623,10 @@
     const paper = detectPaper();
     try{ localStorage.setItem('tomato_active_paper_v1', paper); }catch(_e){}
 
-    if (paper === 'ichigo') {
-      const loginSubtitle = document.querySelector('[data-login-panel="login"] .login-subtitle');
-      if (loginSubtitle) loginSubtitle.textContent = 'イチゴ新聞デジタル版にログイン';
-    }
+    const paperLabel = { tomato: 'トマト新聞', ichigo: 'イチゴ新聞' }[paper];
+    const loginSubtitle = document.querySelector('[data-login-panel="login"] .login-subtitle');
+    if (paperLabel && loginSubtitle) loginSubtitle.textContent = paperLabel + 'デジタル版にログイン';
+    if (paperLabel) document.title = 'ログイン｜' + paperLabel;
 
     const form = document.getElementById('loginForm');
     if (form && !form.__wired){
@@ -1728,6 +1736,8 @@
   }
 
   window.__detectPaper = function(){
+    var sitePaper = window.TomatoAuth?.sessionSitePaper?.();
+    if (sitePaper) return sitePaper;
     try{
       var sp = new URLSearchParams(location.search || '');
       var p = (sp.get('paper') || sp.get('p') || '').toLowerCase();
@@ -1909,9 +1919,9 @@
           window.scrollTo({top:0,behavior:'smooth'});
         }
 
-        window.TomatoAuth.updateProfileFromMypageForm(form).then(function(){
+        window.TomatoAuth.updateProfileFromMypageForm(form).then(function(savedUser){
           if (successMessage){
-            successMessage.textContent = '変更を保存しました';
+            successMessage.textContent = savedUser.profileSaveMessage || '変更を保存しました';
             setTimeout(function(){ successMessage.classList.remove('show'); }, 3000);
           }
         }).catch(function(err){
