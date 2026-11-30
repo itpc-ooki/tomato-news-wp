@@ -411,7 +411,7 @@ if (!class_exists('Tomato_Contact_Inquiry_Manager')) {
         }
 
         private function send_notification_mail(array $data) {
-            $to = $this->get_notification_recipient($data['paper']);
+            $to = self::get_notification_recipient($data['paper']);
             if (!$to || !is_email($to)) {
                 return array('success' => false, 'message' => 'Notification recipient is not configured.');
             }
@@ -448,7 +448,7 @@ if (!class_exists('Tomato_Contact_Inquiry_Manager')) {
             );
         }
 
-        private function get_notification_recipient($paper) {
+        public static function get_notification_recipient($paper) {
             $paper = sanitize_key((string) $paper);
             $settings = get_option(self::OPTION_KEY, array());
             $settings = is_array($settings) ? $settings : array();
