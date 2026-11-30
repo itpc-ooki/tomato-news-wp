@@ -21,6 +21,7 @@ if (!class_exists('Member_Registration_Manager')) {
         const AUTH_TOKEN_HASH_META_KEY = 'tomato_member_auth_token_hash';
         const AUTH_TOKEN_EXPIRES_META_KEY = 'tomato_member_auth_token_expires';
         const AUTH_TOKEN_TTL = 2592000;
+        const AUTH_TOKEN_HASH_PREFIX = 'member-v1:';
         const MEMBERS_TABLE = 'members';
         const RESET_TOKEN_HASH_COLUMN = 'reset_token_hash';
         const RESET_TOKEN_EXPIRES_COLUMN = 'reset_token_expires';
@@ -690,7 +691,21 @@ if (!class_exists('Member_Registration_Manager')) {
         }
 
         private function find_member_by_auth_token($token, $member_id = null) {
-            // The member ID selects a row. The bearer token still authenticates it.
+            // The selector finds the member row. The full bearer token authenticates it.
+            if (preg_match('/\Am1\.([1-9][0-9]*)\.[a-f0-9]{48}\z/', $token, $parts)) {
+                $member = $this->get_member_by_id($parts[1]);
+                $hash = (string) ($member['auth_token_hash'] ?? '');
+                $prefix = self::AUTH_TOKEN_HASH_PREFIX;
+                return strpos($hash, $prefix) === 0 && wp_check_password($token, substr($hash, strlen($prefix)))
+                    ? $member
+                    : null;
+            }
+
+            if (!preg_match('/\A[A-Za-z0-9]{48}\z/', $token)) {
+                return null;
+            }
+
+            // Updated clients can resolve pre-release tokens by member ID too.
             if ($member_id !== null) {
                 $id = filter_var($member_id, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
                 $member = $id === false ? null : $this->get_member_by_id($id);
@@ -702,7 +717,12 @@ if (!class_exists('Member_Registration_Manager')) {
             global $wpdb;
             $this->ensure_members_table();
             $table = $this->get_members_table_name();
-            $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$table} WHERE auth_token_expires > %d", time()), ARRAY_A);
+            // Older clients can still use their legacy tokens until those sessions expire.
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT * FROM {$table} WHERE auth_token_expires > %d AND auth_token_hash NOT LIKE %s",
+                time(),
+                $wpdb->esc_like(self::AUTH_TOKEN_HASH_PREFIX) . '%'
+            ), ARRAY_A);
             foreach ((array) $rows as $row) {
                 if (!empty($row['auth_token_hash']) && wp_check_password($token, $row['auth_token_hash'])) {
                     return $row;
@@ -1523,10 +1543,10 @@ if (!class_exists('Member_Registration_Manager')) {
             return $member;
         }
         private function issue_auth_token($member_id) {
-            $token = wp_generate_password(48, false, false);
+            $token = sprintf('m1.%d.%s', $member_id, bin2hex(random_bytes(24)));
             $expires = time() + self::AUTH_TOKEN_TTL;
             $this->update_member((int) $member_id, array(
-                'auth_token_hash'    => wp_hash_password($token),
+                'auth_token_hash'    => self::AUTH_TOKEN_HASH_PREFIX . wp_hash_password($token),
                 'auth_token_expires' => $expires,
             ));
 
