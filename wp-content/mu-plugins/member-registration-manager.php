@@ -26,6 +26,8 @@ if (!class_exists('Member_Registration_Manager')) {
         const RESET_TOKEN_EXPIRES_COLUMN = 'reset_token_expires';
 
         private $mail_diagnostics = array();
+        private $members_table_ensured = false;
+
         public function __construct() {
             add_action('rest_api_init', array($this, 'register_rest_routes'));
             add_action('admin_menu', array($this, 'register_admin_menu'));
@@ -34,6 +36,9 @@ if (!class_exists('Member_Registration_Manager')) {
             add_action('rest_api_init', array($this, 'maybe_setup_members_storage'));
             add_action('wp_mail_failed', array($this, 'capture_wp_mail_failed'), 10, 1);
             add_action('phpmailer_init', array($this, 'capture_phpmailer_diagnostics'));
+            if (defined('WP_CLI') && WP_CLI) {
+                WP_CLI::add_command('member-registration migrate-paper-email', array($this, 'migrate_paper_email'));
+            }
         }
 
 
@@ -416,8 +421,18 @@ if (!class_exists('Member_Registration_Manager')) {
         private function ensure_members_table() {
             global $wpdb;
 
+            if ($this->members_table_ensured) {
+                return;
+            }
+            $this->members_table_ensured = true;
+
             $table = $this->get_members_table_name();
             $charset_collate = $wpdb->get_charset_collate();
+            // Existing tables keep the legacy constraint until the explicit CLI migration is run.
+            $indexes = $this->get_members_indexes();
+            $email_key = isset($indexes['email'])
+                ? 'UNIQUE KEY email (email)'
+                : 'UNIQUE KEY paper_email (paper,email)';
 
             require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
@@ -446,7 +461,7 @@ if (!class_exists('Member_Registration_Manager')) {
                 created_at DATETIME NOT NULL,
                 updated_at DATETIME NOT NULL,
                 PRIMARY KEY  (id),
-                UNIQUE KEY email (email),
+                {$email_key},
                 KEY paper (paper),
                 KEY auth_token_expires (auth_token_expires),
                 KEY reset_token_expires (reset_token_expires),
@@ -454,6 +469,73 @@ if (!class_exists('Member_Registration_Manager')) {
             ) {$charset_collate};";
 
             dbDelta($sql);
+        }
+
+        private function get_members_indexes() {
+            global $wpdb;
+            $table = $this->get_members_table_name();
+            $previous = $wpdb->suppress_errors(true);
+            $rows = $wpdb->get_results("SHOW INDEX FROM `{$table}`", ARRAY_A);
+            $wpdb->suppress_errors($previous);
+            $indexes = array();
+            foreach ((array) $rows as $row) {
+                $indexes[$row['Key_name']][(int) $row['Seq_in_index']] = array(
+                    $row['Column_name'], (int) $row['Non_unique'], $row['Sub_part'] ?? null,
+                );
+            }
+            foreach ($indexes as &$columns) {
+                ksort($columns);
+            }
+            return $indexes;
+        }
+
+        /**
+         * Check or migrate the member email index. Dry-run unless --apply is supplied.
+         *
+         * ## OPTIONS
+         *
+         * [--apply]
+         * : Replace the legacy index. Does not modify member rows.
+         */
+        public function migrate_paper_email($args, $assoc_args) {
+            global $wpdb;
+            $table = $this->get_members_table_name();
+            $indexes = $this->get_members_indexes();
+            $legacy = array(1 => array('email', 0, null));
+            $target = array(1 => array('paper', 0, null), 2 => array('email', 0, null));
+
+            if (empty($indexes['PRIMARY'])) {
+                WP_CLI::error('The member table indexes could not be read. No changes made.');
+            }
+            foreach ($indexes as $name => $columns) {
+                if (($name === 'email' && $columns !== $legacy)
+                    || ($name === 'paper_email' && $columns !== $target)
+                    || ($name !== 'email' && $columns === $legacy)) {
+                    WP_CLI::error('Unexpected member email index layout. No changes made.');
+                }
+            }
+            if (!isset($indexes['email'])) {
+                if (isset($indexes['paper_email'])) {
+                    WP_CLI::success('Per-paper email uniqueness is already active.');
+                    return;
+                }
+                WP_CLI::error('Neither the legacy nor the target index exists. No changes made.');
+            }
+
+            $changes = isset($indexes['paper_email']) ? '' : 'ADD UNIQUE INDEX `paper_email` (`paper`, `email`), ';
+            $sql = "ALTER TABLE `{$table}` {$changes}DROP INDEX `email`";
+            if (!isset($assoc_args['apply'])) {
+                WP_CLI::success('Dry run: ready to replace the global email index. No changes made.');
+                return;
+            }
+            if ($wpdb->query($sql) === false) {
+                WP_CLI::error('The index migration failed. Inspect the database error before retrying.');
+            }
+            $indexes = $this->get_members_indexes();
+            if (isset($indexes['email']) || ($indexes['paper_email'] ?? array()) !== $target) {
+                WP_CLI::error('Unexpected index layout after migration. Stop before accepting registrations.');
+            }
+            WP_CLI::success('Per-paper email uniqueness is active. No member rows were changed.');
         }
         private function get_member_db_columns() {
             return array(
@@ -558,7 +640,7 @@ if (!class_exists('Member_Registration_Manager')) {
             return false !== $wpdb->update($table, $to_update, array('id' => (int) $member_id), $this->get_member_db_formats($to_update), array('%d'));
         }
 
-        private function get_member_by_email($email) {
+        private function get_member_by_email($email, $paper) {
             global $wpdb;
             $this->ensure_members_table();
             $email = sanitize_email($email);
@@ -566,7 +648,7 @@ if (!class_exists('Member_Registration_Manager')) {
                 return null;
             }
             $table = $this->get_members_table_name();
-            return $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE email = %s LIMIT 1", $email), ARRAY_A);
+            return $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE paper = %s AND email = %s LIMIT 1", $paper, $email), ARRAY_A);
         }
 
         private function get_member_by_id($member_id) {
@@ -580,7 +662,7 @@ if (!class_exists('Member_Registration_Manager')) {
             return $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE id = %d LIMIT 1", $member_id), ARRAY_A);
         }
 
-        private function get_member_by_login_identifier($login) {
+        private function get_member_by_login_identifier($login, $paper) {
             $raw_login = is_string($login) ? wp_unslash($login) : '';
             $candidates = array();
 
@@ -598,7 +680,7 @@ if (!class_exists('Member_Registration_Manager')) {
 
             $candidates = array_values(array_unique(array_filter($candidates, 'strlen')));
             foreach ($candidates as $candidate) {
-                $member = $this->get_member_by_email($candidate);
+                $member = $this->get_member_by_email($candidate, $paper);
                 if ($member) {
                     return $member;
                 }
@@ -683,8 +765,8 @@ if (!class_exists('Member_Registration_Manager')) {
             return $row;
         }
 
-        private function member_email_exists($email, $exclude_member_id = 0) {
-            $member = $this->get_member_by_email($email);
+        private function member_email_exists($email, $paper, $exclude_member_id = 0) {
+            $member = $this->get_member_by_email($email, $paper);
             if (!$member) {
                 return false;
             }
@@ -1019,7 +1101,7 @@ if (!class_exists('Member_Registration_Manager')) {
             $email            = sanitize_email(isset($params['email']) ? $params['email'] : '');
             $password         = isset($params['password']) ? (string) $params['password'] : '';
             $password_confirm = isset($params['password_confirm']) ? (string) $params['password_confirm'] : '';
-            $paper            = $this->resolve_paper($params, $request);
+            $paper            = $this->session_paper_from_request($request) ?: $this->resolve_paper($params, $request);
             $nickname         = sanitize_text_field(isset($params['nickname']) ? $params['nickname'] : '');
 
             if (!$email) {
@@ -1038,7 +1120,7 @@ if (!class_exists('Member_Registration_Manager')) {
                 return new WP_REST_Response(array('success' => false, 'message' => 'パスワードはアルファベット大文字・小文字、数字を含む8文字以上20字以内で入力してください。'), 400);
             }
 
-            if ($this->member_email_exists($email) || email_exists($email)) {
+            if ($this->member_email_exists($email, $paper)) {
                 return new WP_REST_Response(array('success' => false, 'message' => 'このメールアドレスは既に登録されています。'), 409);
             }
 
@@ -1062,6 +1144,9 @@ if (!class_exists('Member_Registration_Manager')) {
             ));
 
             if (!$member_id) {
+                if ($this->member_email_exists($email, $paper)) {
+                    return new WP_REST_Response(array('success' => false, 'message' => 'このメールアドレスは既に登録されています。'), 409);
+                }
                 $message = '会員情報の保存に失敗しました。';
                 $this->add_log(array(
                     'type'    => 'register',
@@ -1097,14 +1182,14 @@ if (!class_exists('Member_Registration_Manager')) {
             }
 
             $email = sanitize_email(isset($params['email']) ? $params['email'] : '');
-            $paper = $this->resolve_paper($params, $request);
+            $paper = $this->session_paper_from_request($request) ?: $this->resolve_paper($params, $request);
             $generic_message = '入力されたメールアドレス宛に、パスワード再設定用のURLを送信しました。';
 
             if (!$email) {
                 return new WP_REST_Response(array('success' => false, 'message' => 'メールアドレスを入力してください。'), 400);
             }
 
-            $member = $this->get_member_by_email($email);
+            $member = $this->get_member_by_email($email, $paper);
             if (!$member) {
                 $this->add_log(array(
                     'type'    => 'password_reset_request',
@@ -1142,7 +1227,7 @@ if (!class_exists('Member_Registration_Manager')) {
             $key              = isset($params['key']) ? wp_unslash($params['key']) : '';
             $password         = isset($params['password']) ? (string) $params['password'] : '';
             $password_confirm = isset($params['password_confirm']) ? (string) $params['password_confirm'] : '';
-            $paper            = $this->resolve_paper($params, $request);
+            $paper            = $this->session_paper_from_request($request) ?: $this->resolve_paper($params, $request);
 
             if ($login === '' || $key === '') {
                 return new WP_REST_Response(array('success' => false, 'message' => 'パスワード再設定URLが不正です。'), 400);
@@ -1160,7 +1245,7 @@ if (!class_exists('Member_Registration_Manager')) {
                 return new WP_REST_Response(array('success' => false, 'message' => 'パスワードはアルファベット大文字・小文字、数字を含む8文字以上20字以内で入力してください。'), 400);
             }
 
-            $member = $this->get_member_by_login_identifier($login);
+            $member = $this->get_member_by_login_identifier($login, $paper);
             if (!$member || empty($member['reset_token_hash']) || !wp_check_password($key, $member['reset_token_hash'])) {
                 return new WP_REST_Response(array('success' => false, 'message' => 'パスワード再設定URLが無効です。'), 400);
             }
@@ -1169,14 +1254,22 @@ if (!class_exists('Member_Registration_Manager')) {
                 return new WP_REST_Response(array('success' => false, 'message' => 'パスワード再設定URLの有効期限が切れています。'), 400);
             }
 
-            $paper = !empty($member['paper']) ? $this->sanitize_paper_slug($member['paper']) : $paper;
-
-            $updated = $this->update_member((int) $member['id'], array(
+            global $wpdb;
+            $updated = $wpdb->update($this->get_members_table_name(), array(
                 'password_hash'       => wp_hash_password($password),
                 'reset_token_hash'    => '',
                 'reset_token_expires' => 0,
-            ));
-            if (!$updated) {
+                'updated_at'          => current_time('mysql'),
+            ), array(
+                'id'               => (int) $member['id'],
+                'paper'            => $paper,
+                'email'            => $member['email'],
+                'reset_token_hash' => $member['reset_token_hash'],
+            ), array('%s', '%s', '%d', '%s'), array('%d', '%s', '%s', '%s'));
+            if (0 === $updated) {
+                return new WP_REST_Response(array('success' => false, 'message' => 'パスワード再設定URLが無効です。'), 400);
+            }
+            if (false === $updated) {
                 return new WP_REST_Response(array('success' => false, 'message' => 'パスワード再設定に失敗しました。'), 500);
             }
 
@@ -1208,20 +1301,14 @@ if (!class_exists('Member_Registration_Manager')) {
 
             $email = sanitize_email(isset($params['email']) ? $params['email'] : '');
             $password = isset($params['password']) ? (string) $params['password'] : '';
-            $paper = $this->resolve_paper($params, $request);
+            $paper = $this->session_paper_from_request($request) ?: $this->resolve_paper($params, $request);
 
             if (!$email || !$password) {
                 return new WP_REST_Response(array('success' => false, 'message' => 'メールアドレスとパスワードを入力してください。'), 400);
             }
 
-            $member = $this->get_member_by_email($email);
+            $member = $this->get_member_by_email($email, $paper);
             if (!$member || !wp_check_password($password, (string) $member['password_hash'])) {
-                return new WP_REST_Response(array('success' => false, 'message' => 'メールアドレスまたはパスワードが違います。'), 401);
-            }
-
-            $paper = $this->session_paper_from_request($request) ?: $paper;
-            $member_paper = strtolower(trim((string) ($member['paper'] ?? '')));
-            if ($member_paper === '' || $member_paper !== $paper) {
                 return new WP_REST_Response(array('success' => false, 'message' => 'メールアドレスまたはパスワードが違います。'), 401);
             }
 
@@ -1292,12 +1379,13 @@ if (!class_exists('Member_Registration_Manager')) {
             }
 
             $member_id = (int) $member['id'];
+            $paper = (string) $member['paper'];
             $email = sanitize_email(isset($params['email']) ? $params['email'] : $member['email']);
             if (!$email) {
                 return new WP_REST_Response(array('success' => false, 'message' => 'メールアドレスを入力してください。'), 400);
             }
 
-            if ($this->member_email_exists($email, $member_id) || (email_exists($email) && $email !== $member['email'])) {
+            if ($this->member_email_exists($email, $paper, $member_id)) {
                 return new WP_REST_Response(array('success' => false, 'message' => 'このメールアドレスは既に使用されています。'), 409);
             }
 
@@ -1315,7 +1403,7 @@ if (!class_exists('Member_Registration_Manager')) {
             }
 
             $profile = $this->extract_profile_fields($params);
-            $paper = $this->session_paper_from_request($request) ?: $this->resolve_paper($params, $request);
+            $email_changed = $email !== $member['email'];
 
             $update_data = array(
                 'email'                 => $email,
@@ -1330,9 +1418,11 @@ if (!class_exists('Member_Registration_Manager')) {
                 'future_crop'           => isset($profile[self::META_PREFIX . 'future_crop']) ? $profile[self::META_PREFIX . 'future_crop'] : '',
                 'interests'             => isset($profile[self::META_PREFIX . 'interests']) ? $profile[self::META_PREFIX . 'interests'] : array(),
                 'newsletter_preference' => isset($profile[self::META_PREFIX . 'newsletter_preference']) ? $profile[self::META_PREFIX . 'newsletter_preference'] : '',
-                'paper'                 => $paper,
             );
-
+            if ($email_changed) {
+                $update_data['reset_token_hash'] = '';
+                $update_data['reset_token_expires'] = 0;
+            }
             $member_paper = strtolower(trim((string) ($member['paper'] ?? '')));
             if (in_array($member_paper, array('tomato', 'ichigo'), true)
                 && ($params['update_ja_group_name'] ?? false) === true
@@ -1353,13 +1443,29 @@ if (!class_exists('Member_Registration_Manager')) {
             }
 
             if (!$this->update_member($member_id, $update_data)) {
+                if ($this->member_email_exists($email, $paper, $member_id)) {
+                    return new WP_REST_Response(array('success' => false, 'message' => 'このメールアドレスは既に使用されています。'), 409);
+                }
                 return new WP_REST_Response(array('success' => false, 'message' => '会員情報の更新に失敗しました。'), 500);
             }
 
+            $updated_member = $this->get_member_by_id($member_id);
+            $message = '会員情報を更新しました。';
+            $email_sent = null;
+            if ($email_changed && $updated_member && $updated_member['email'] === $email) {
+                $label = $this->get_paper_label($paper);
+                $email_sent = $this->send_email_changed_notice($updated_member, $paper);
+                $message = $label . 'のメールアドレスを変更しました。';
+                if (!$email_sent) {
+                    $message .= '変更のお知らせメールは送信できませんでした。';
+                }
+            }
             return new WP_REST_Response(array(
                 'success' => true,
-                'message' => '会員情報を更新しました。',
-                'user'    => $this->build_member_user_payload($this->get_member_by_id($member_id), $paper),
+                'message' => $message,
+                'email_changed' => $email_changed,
+                'email_notice_sent' => $email_sent,
+                'user'    => $this->build_member_user_payload($updated_member, $paper),
             ), 200);
         }
 
@@ -1533,6 +1639,41 @@ if (!class_exists('Member_Registration_Manager')) {
 
             return array('success' => (bool) $sent, 'message' => $message);
         }
+        private function paper_mail_from($paper) {
+            $saved = get_option(self::OPTION_KEY, array());
+            $address = sanitize_email($saved[$paper]['from_email'] ?? '');
+            // Older settings may contain the Tomato default for every paper.
+            if ($paper !== 'tomato' && strcasecmp($address, 'noreply@tomato.agrinews.jp') === 0) {
+                $address = '';
+            }
+            return sprintf('%s <%s>', $this->get_paper_label($paper), $address ?: 'noreply@agrinews.jp');
+        }
+
+        private function send_email_changed_notice(array $member, $paper) {
+            $label = $this->get_paper_label($paper);
+            $body = implode("\n", array(
+                $label . 'の会員アカウントのメールアドレスを変更しました。',
+                '',
+                '次回から変更後のメールアドレスでログインしてください。',
+                $this->build_account_login_url($paper) . '?paper=' . rawurlencode($paper),
+                '',
+                $label . '運営事務局',
+            ));
+            $this->reset_mail_diagnostics();
+            $sent = wp_mail($member['email'], $label . '：メールアドレス変更のお知らせ', $body, array(
+                'Content-Type: text/plain; charset=UTF-8',
+                'From: ' . $this->paper_mail_from($paper),
+            ));
+            $this->add_log(array(
+                'type'    => 'email_changed',
+                'paper'   => $paper,
+                'to'      => $member['email'],
+                'success' => (bool) $sent,
+                'message' => $sent ? 'メールアドレス変更のお知らせを送信しました。' : $this->build_mail_failure_message(),
+            ));
+            return (bool) $sent;
+        }
+
         private function send_password_reset_email($member, $paper) {
             if (!is_array($member) || empty($member['email'])) {
                 return array('success' => false, 'message' => '会員情報の取得に失敗しました。');
@@ -1543,10 +1684,16 @@ if (!class_exists('Member_Registration_Manager')) {
 
             $reset_key = wp_generate_password(48, false, false);
             $reset_expires = time() + HOUR_IN_SECONDS * 24;
-            $updated = $this->update_member((int) $member['id'], array(
+            global $wpdb;
+            $updated = $wpdb->update($this->get_members_table_name(), array(
                 'reset_token_hash'    => wp_hash_password($reset_key),
                 'reset_token_expires' => $reset_expires,
-            ));
+                'updated_at'          => current_time('mysql'),
+            ), array(
+                'id'    => (int) $member['id'],
+                'paper' => $paper,
+                'email' => $member['email'],
+            ), array('%s', '%d', '%s'), array('%d', '%s', '%s'));
             if (!$updated) {
                 $message = 'パスワード再設定情報の保存に失敗しました。';
                 $this->add_log(array(
@@ -1639,13 +1786,13 @@ HTML;
 
         private function build_account_login_url($paper) {
             $paper = $this->sanitize_paper_slug($paper);
-            $frontend_base = $this->detect_frontend_base_url();
-            if ($frontend_base) {
-                return trailingslashit($frontend_base) . 'static/account/login.html';
-            }
-
             $host = wp_parse_url(home_url(), PHP_URL_HOST);
             $home = trailingslashit(home_url('/'));
+            // Only use the incoming public host to determine the environment, never the target paper.
+            $request_host = strtolower(trim((string) ($_SERVER['HTTP_HOST'] ?? '')));
+            if (preg_match('/^(stg-)?(tomato|ichigo)\.agrinews\.jp(?::[0-9]+)?$/D', $request_host, $matches)) {
+                return 'https://' . ($matches[1] ?? '') . $paper . '.agrinews.jp/static/account/login.html';
+            }
             if (!$host) {
                 return $home . 'static/account/login.html';
             }
@@ -1659,52 +1806,6 @@ HTML;
             }
 
             return 'https://' . $paper . '.agrinews.jp/static/account/login.html';
-        }
-
-        private function detect_frontend_base_url() {
-            $candidates = array();
-
-            if (!empty($_SERVER['HTTP_ORIGIN'])) {
-                $candidates[] = wp_unslash($_SERVER['HTTP_ORIGIN']);
-            }
-
-            if (!empty($_SERVER['HTTP_REFERER'])) {
-                $candidates[] = wp_unslash($_SERVER['HTTP_REFERER']);
-            }
-
-            if (!empty($_SERVER['HTTP_X_FORWARDED_HOST'])) {
-                $proto = !empty($_SERVER['HTTP_X_FORWARDED_PROTO']) ? wp_unslash($_SERVER['HTTP_X_FORWARDED_PROTO']) : 'https';
-                $host = trim(wp_unslash($_SERVER['HTTP_X_FORWARDED_HOST']));
-                if ($host) {
-                    $candidates[] = $proto . '://' . $host;
-                }
-            }
-
-            foreach ($candidates as $candidate) {
-                $candidate = trim((string) $candidate);
-                if ($candidate === '') {
-                    continue;
-                }
-
-                $parts = wp_parse_url($candidate);
-                if (empty($parts['host'])) {
-                    continue;
-                }
-
-                $host = strtolower((string) $parts['host']);
-                if (!preg_match('/(^|\.)agrinews\.jp$/i', $host)) {
-                    continue;
-                }
-
-                $scheme = !empty($parts['scheme']) ? strtolower((string) $parts['scheme']) : 'https';
-                if ($scheme !== 'http' && $scheme !== 'https') {
-                    $scheme = 'https';
-                }
-
-                return $scheme . '://' . $host;
-            }
-
-            return '';
         }
 
         private function render_template_for_preview(array $paper_settings, $paper) {
@@ -1907,11 +2008,7 @@ HTML;
                 }
             }
 
-            $papers = array_values(array_unique(array_filter($papers)));
-            if (empty($papers)) {
-                $papers = array('tomato', 'leek', 'ichigo');
-            }
-            return $papers;
+            return array_values(array_unique(array_filter(array_merge(array('tomato', 'ichigo'), $papers))));
         }
 
         private function sanitize_paper_slug($paper) {
