@@ -190,9 +190,9 @@
 
     const promise = submitMemberEndpoint('tomato-members/v1/logout', {}, {
       actionLabel: 'ログアウト',
-      timeoutMs: 4500,
+      timeoutMs: 10000,
       noCandidateMessage: 'ログアウトAPIの送信先が見つかりません。',
-      headers: { 'Authorization': 'Bearer ' + token }
+      sessionToken: token
     }).then(function(result){
       if (!result || !result.success) throw new Error('ログアウトできませんでした。');
       if (getAuthToken() !== token) return false;
@@ -728,6 +728,11 @@
 
   async function submitMemberEndpoint(endpointPath, payload, options){
     const opts = options || {};
+    const sessionToken = opts.sessionToken;
+    const memberId = sessionToken ? Number(getCachedCurrentUser()?.id) : 0;
+    const requestPayload = Number.isSafeInteger(memberId) && memberId > 0
+      ? Object.assign({}, payload, { member_id: memberId })
+      : payload;
     const allowFormFallback = !!opts.allowFormFallback;
     const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 4500;
     const candidates = getMemberApiCandidates(endpointPath);
@@ -746,6 +751,7 @@
         const headers = Object.assign({
           'Accept': 'application/json'
         }, opts.headers || {});
+        if (sessionToken) headers.Authorization = 'Bearer ' + sessionToken;
         const method = String(opts.method || 'POST').toUpperCase();
         const requestOptions = {
           method: method,
@@ -756,7 +762,7 @@
           if (!headers['Content-Type']) {
             headers['Content-Type'] = 'application/json';
           }
-          requestOptions.body = JSON.stringify(payload || {});
+          requestOptions.body = JSON.stringify(requestPayload || {});
         }
 
         const response = await fetchWithTimeout(apiUrl, requestOptions, timeoutMs);
@@ -766,6 +772,12 @@
 
         if (response.ok && apiData && apiData.success === true) {
           return apiData;
+        }
+
+        if (sessionToken && response.status === 401 && apiData?.success === false) {
+          if (endpointPath === 'tomato-members/v1/logout') return { success: true };
+          if (getAuthToken() === sessionToken) clearAuthSession();
+          throw new Error(apiData.message || 'ログイン状態を確認できませんでした。');
         }
 
         const message = buildRegistrationErrorMessage(parsed) || ((opts.actionLabel || '処理') + 'に失敗しました。（HTTP ' + response.status + '）');
@@ -1164,9 +1176,7 @@
       actionLabel: '会員情報取得',
       timeoutMs: 4500,
       noCandidateMessage: '会員情報取得APIの送信先が見つかりません。',
-      headers: {
-        'Authorization': 'Bearer ' + token
-      }
+      sessionToken: token
     });
     if (getSessionSitePaper() && getAuthToken() !== token) return null;
     if (!result || !result.success || !result.user || !sessionUserMatchesSite(result.user)) {
@@ -1290,9 +1300,7 @@
       actionLabel: '会員情報更新',
       timeoutMs: pw || email !== user.email ? 15000 : 4500,
       noCandidateMessage: '会員情報更新APIの送信先が見つかりません。',
-      headers: {
-        'Authorization': 'Bearer ' + token
-      }
+      sessionToken: token
     });
 
     if (!result || !result.success || !result.user) {
@@ -1930,6 +1938,10 @@
             successMessage.textContent = '変更を保存しました';
           }
           alert((err && err.message) || '保存に失敗しました。');
+          if (!window.TomatoAuth.currentUser()) {
+            var paper = window.TomatoAuth.sessionSitePaper() || user.paper || 'tomato';
+            location.replace('/static/account/login.html?paper=' + encodeURIComponent(paper));
+          }
         });
       });
     }catch(_e){
