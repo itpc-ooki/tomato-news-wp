@@ -1626,7 +1626,7 @@ if (!class_exists('Member_Registration_Manager')) {
             }
 
             $this->reset_mail_diagnostics();
-            $sent = wp_mail($to, $subject, $body, $headers);
+            $sent = wp_mail($to, $subject, $body, $this->with_paper_reply_to($headers, $paper));
             $message = $sent ? 'メール送信に成功しました。' : $this->build_mail_failure_message('wp_mail() が false を返しました。');
 
             $this->add_log(array(
@@ -1639,6 +1639,18 @@ if (!class_exists('Member_Registration_Manager')) {
 
             return array('success' => (bool) $sent, 'message' => $message);
         }
+        private function with_paper_reply_to(array $headers, $paper) {
+            $reply_to = is_callable(array('Tomato_Contact_Inquiry_Manager', 'get_notification_recipient'))
+                ? Tomato_Contact_Inquiry_Manager::get_notification_recipient($paper)
+                : sanitize_email((string) get_option('admin_email'));
+
+            if (is_email($reply_to)) {
+                $headers[] = 'Reply-To: ' . $reply_to;
+            }
+
+            return $headers;
+        }
+
         private function paper_mail_from($paper) {
             $saved = get_option(self::OPTION_KEY, array());
             $address = sanitize_email($saved[$paper]['from_email'] ?? '');
@@ -1660,10 +1672,11 @@ if (!class_exists('Member_Registration_Manager')) {
                 $label . '運営事務局',
             ));
             $this->reset_mail_diagnostics();
-            $sent = wp_mail($member['email'], $label . '：メールアドレス変更のお知らせ', $body, array(
+            $headers = $this->with_paper_reply_to(array(
                 'Content-Type: text/plain; charset=UTF-8',
                 'From: ' . $this->paper_mail_from($paper),
-            ));
+            ), $paper);
+            $sent = wp_mail($member['email'], $label . '：メールアドレス変更のお知らせ', $body, $headers);
             $this->add_log(array(
                 'type'    => 'email_changed',
                 'paper'   => $paper,
