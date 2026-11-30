@@ -438,7 +438,7 @@
 
   function getSessionSitePaper(){
     const host = String(window.location.hostname || '').toLowerCase();
-    const match = host.match(/^(?:stg-)?(tomato|ichigo|leek)\.agrinews\.jp$/);
+    const match = host.match(/^(?:stg-)?(tomato|ichigo)\.agrinews\.jp$/);
     return match ? match[1] : '';
   }
 
@@ -1623,7 +1623,7 @@
     const paper = detectPaper();
     try{ localStorage.setItem('tomato_active_paper_v1', paper); }catch(_e){}
 
-    const paperLabel = { tomato: 'トマト新聞', ichigo: 'イチゴ新聞', leek: 'ねぎ新聞' }[paper];
+    const paperLabel = { tomato: 'トマト新聞', ichigo: 'イチゴ新聞' }[paper];
     const loginSubtitle = document.querySelector('[data-login-panel="login"] .login-subtitle');
     if (paperLabel && loginSubtitle) loginSubtitle.textContent = paperLabel + 'デジタル版にログイン';
     if (paperLabel) document.title = 'ログイン｜' + paperLabel;
@@ -1780,7 +1780,6 @@
 (function(){
   function configureIchigoMypage(form, user){
     var paper = String((user && user.paper) || (window.__detectPaper ? window.__detectPaper() : '') || 'tomato').toLowerCase();
-    if (paper === 'leek') document.title = 'マイページ | ねぎ新聞';
     if (paper !== 'ichigo') return;
 
     document.title = 'マイページ | イチゴ新聞';
