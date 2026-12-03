@@ -31,6 +31,7 @@ body.page-feature {
 @media (min-width: 1180px) {
   .brand .negi-wordmark {
     min-height: 110px;
+    font-size: 3.5rem;
   }
 }
 
@@ -49,10 +50,6 @@ body.page-feature {
   padding: 1rem 1.25rem;
   background: var(--accent-light);
   color: var(--muted);
-}
-
-[data-negi-top-gallery][hidden] {
-  display: none !important;
 }
 
 .negi-related-articles {
@@ -81,19 +78,6 @@ body.page-feature {
   border-color: #367C4833;
 }
 
-@media (min-width: 769px) {
-  #highlight .band:has(.right-gallery[hidden]) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  #highlight .band:has(.right-gallery[hidden]) .left-hero {
-    width: min(100%, 40rem);
-    min-height: 0;
-    margin-inline: auto;
-    gap: 1.5rem;
-  }
-}
-
 .page-survey .hero-banner {
   background: linear-gradient(135deg, var(--accent-light), #DCEBDF);
   box-shadow: 0 4px 12px #367C481A;
@@ -103,14 +87,34 @@ body.page-feature {
   background: var(--accent-light);
 }
 
-@media (min-width: 1180px) {
-  #highlight .left-hero > .tomato-market-data {
-    position: static;
-    width: 100%;
-    max-width: none;
-  }
+[data-negi-preview-photo]:not([href]) .cap {
+  display: none;
+}
 
-  #highlight .left-hero > .hero-actions {
-    margin-top: 1rem !important;
-  }
+.market-card[data-variety] {
+  background: var(--accent-light);
+}
+
+.market-card[data-variety]::before,
+.market-indicators .indicator-dot.active {
+  background: var(--accent);
+}
+
+.market-card[data-variety] .variety-name {
+  color: var(--accent);
+}
+
+.hdr-actions .btn:disabled,
+.hero-actions .btn:disabled,
+.mobile-menu-buttons .btn:disabled {
+  cursor: default;
+  font: inherit;
+  opacity: 1;
+}
+
+.negi-photo-credits {
+  width: min(1200px, calc(100% - 2rem));
+  margin: 1rem auto;
+  color: var(--muted);
+  font-size: .85rem;
 }

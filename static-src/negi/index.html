@@ -21,8 +21,118 @@
   <div class="tomato-market-data sp-only-market">
     <div class="market-header">
       <h2 class="market-title">最新の市況データ</h2>
+      <p class="market-date">データ準備中 / 日農平均価格（円/kg）</p>
     </div>
-    <p class="negi-empty">ネギの市況データは準備中です。</p>
+
+    <div class="market-grid" id="market-grid-sp">
+      <div class="market-card" data-variety="large">
+        <div class="card-header">
+          <div class="variety-info">
+            <h3 class="variety-name">根深ネギ</h3>
+            <span class="variety-code">—</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="price-section">
+            <div class="price-area">
+              <div class="price-display">
+                <span class="current-price" id="price-negi-root-sp">—</span>
+                <span class="price-unit">円</span>
+              </div>
+              <div class="price-change" id="change-negi-root-sp">
+                <span class="change-icon">—</span>
+                <span class="change-value">—</span>
+                <span class="change-label">円</span>
+              </div>
+            </div>
+            <div class="volume-area">
+              <span class="volume-label">取引量</span>
+              <div class="volume-display">
+                <span class="volume-value" id="quantity-negi-root-sp">—</span>
+                <span class="volume-unit">トン</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="market-card" data-variety="mini">
+        <div class="card-header">
+          <div class="variety-info">
+            <h3 class="variety-name">葉ネギ</h3>
+            <span class="variety-code">—</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="price-section">
+            <div class="price-area">
+              <div class="price-display">
+                <span class="current-price" id="price-negi-leaf-sp">—</span>
+                <span class="price-unit">円</span>
+              </div>
+              <div class="price-change" id="change-negi-leaf-sp">
+                <span class="change-icon">—</span>
+                <span class="change-value">—</span>
+                <span class="change-label">円</span>
+              </div>
+            </div>
+            <div class="volume-area">
+              <span class="volume-label">取引量</span>
+              <div class="volume-display">
+                <span class="volume-value" id="quantity-negi-leaf-sp">—</span>
+                <span class="volume-unit">トン</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="market-card" data-variety="medium">
+        <div class="card-header">
+          <div class="variety-info">
+            <h3 class="variety-name">ネギ</h3>
+            <span class="variety-code">—</span>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="price-section">
+            <div class="price-area">
+              <div class="price-display">
+                <span class="current-price" id="price-negi-other-sp">—</span>
+                <span class="price-unit">円</span>
+              </div>
+              <div class="price-change" id="change-negi-other-sp">
+                <span class="change-icon">—</span>
+                <span class="change-value">—</span>
+                <span class="change-label">円</span>
+              </div>
+            </div>
+            <div class="volume-area">
+              <span class="volume-label">取引量</span>
+              <div class="volume-display">
+                <span class="volume-value" id="quantity-negi-other-sp">—</span>
+                <span class="volume-unit">トン</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ページインジケーター（ドット）SP版 -->
+    <div class="market-indicators">
+      <button class="indicator-dot active" onclick="goToMarketPageSP(0)" aria-label="1ページ目"></button>
+      <button class="indicator-dot" onclick="goToMarketPageSP(1)" aria-label="2ページ目"></button>
+      <button class="indicator-dot" onclick="goToMarketPageSP(2)" aria-label="3ページ目"></button>
+    </div>
+
+    <div class="market-footer">
+      <p class="data-source">
+        <a href="https://www.agrishikyo.jp/" target="_blank">
+          データ提供：日本農業新聞
+        </a>
+      </p>
+    </div>
   </div>
 
   <!-- SP：横レーン / PC：右2カラム縦スライド -->
@@ -31,52 +141,165 @@
       <div class="left-hero">
         <div class="mark">ネギ新聞は、日本農業新聞が運営する<br>ネギ生産者に向けた総合情報サイトです。</div>
 
-        <div class="tomato-market-data">
-          <div class="market-header">
-            <h2 class="market-title">最新の市況データ</h2>
-          </div>
-          <p class="negi-empty">ネギの市況データは準備中です。</p>
+      <div class="tomato-market-data">
+        <div class="market-header">
+          <h2 class="market-title">最新の市況データ</h2>
+          <p class="market-date">データ準備中 / 日農平均価格（円/kg）</p>
         </div>
 
+        <div class="market-carousel">
+          <div class="market-grid" id="market-grid-pc">
+
+            <div class="market-card" data-variety="large" data-index="0">
+              <div class="card-header">
+                <div class="variety-info">
+                  <h3 class="variety-name">根深ネギ</h3>
+                  <span class="variety-code">—</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="price-section">
+                  <div class="price-area">
+                    <div class="price-display">
+                      <span class="current-price" id="price-negi-root">—</span>
+                      <span class="price-unit">円</span>
+                    </div>
+                    <div class="price-change" id="change-negi-root">
+                      <span class="change-icon">—</span>
+                      <span class="change-value">—</span>
+                      <span class="change-label">円</span>
+                    </div>
+                  </div>
+                  <div class="volume-area">
+                    <span class="volume-label">取引量</span>
+                    <div class="volume-display">
+                      <span class="volume-value" id="quantity-negi-root">—</span>
+                      <span class="volume-unit">トン</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="market-card" data-variety="mini" data-index="1">
+              <div class="card-header">
+                <div class="variety-info">
+                  <h3 class="variety-name">葉ネギ</h3>
+                  <span class="variety-code">—</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="price-section">
+                  <div class="price-area">
+                    <div class="price-display">
+                      <span class="current-price" id="price-negi-leaf">—</span>
+                      <span class="price-unit">円</span>
+                    </div>
+                    <div class="price-change" id="change-negi-leaf">
+                      <span class="change-icon">—</span>
+                      <span class="change-value">—</span>
+                      <span class="change-label">円</span>
+                    </div>
+                  </div>
+                  <div class="volume-area">
+                    <span class="volume-label">取引量</span>
+                    <div class="volume-display">
+                      <span class="volume-value" id="quantity-negi-leaf">—</span>
+                      <span class="volume-unit">トン</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="market-card" data-variety="medium" data-index="2">
+              <div class="card-header">
+                <div class="variety-info">
+                  <h3 class="variety-name">ネギ</h3>
+                  <span class="variety-code">—</span>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="price-section">
+                  <div class="price-area">
+                    <div class="price-display">
+                      <span class="current-price" id="price-negi-other">—</span>
+                      <span class="price-unit">円</span>
+                    </div>
+                    <div class="price-change" id="change-negi-other">
+                      <span class="change-icon">—</span>
+                      <span class="change-value">—</span>
+                      <span class="change-label">円</span>
+                    </div>
+                  </div>
+                  <div class="volume-area">
+                    <span class="volume-label">取引量</span>
+                    <div class="volume-display">
+                      <span class="volume-value" id="quantity-negi-other">—</span>
+                      <span class="volume-unit">トン</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ページインジケーター（ドット） -->
+        <div class="market-indicators">
+          <button class="indicator-dot active" onclick="goToMarketPage(0)" aria-label="1ページ目"></button>
+          <button class="indicator-dot" onclick="goToMarketPage(1)" aria-label="2ページ目"></button>
+          <button class="indicator-dot" onclick="goToMarketPage(2)" aria-label="3ページ目"></button>
+        </div>
+
+        <div class="market-footer">
+          <p class="data-source">
+            <a href="https://www.agrishikyo.jp/" target="_blank">
+              データ提供：日本農業新聞
+            </a>
+          </p>
+        </div>
+      </div>
         <div class="hero-actions">
-          <a class="btn accent" href="./list.html">記事一覧を見る</a>
+          <button class="btn accent" type="button" disabled title="ネギ新聞の会員機能は準備中です">会員登録して使い始める</button>
           <button type="button" id="scroll-to-archive-search" class="btn">まずは記事を探す</button>
         </div>
 
-        <div class="sp-lanes" data-negi-top-gallery hidden>
+        <div class="sp-lanes">
           <div class="lane">
             <div class="lane-track animate-x" id="laneTrackA">
-              <a class="tile" href="#"><div class="thumb"><img alt=""></div><div class="cap"><div class="meta"></div><div></div></div></a>
-              <a class="tile" href="#"><div class="thumb"><img alt=""></div><div class="cap"><div class="meta"></div><div></div></div></a>
-              <a class="tile" href="#"><div class="thumb"><img alt=""></div><div class="cap"><div class="meta"></div><div></div></div></a>
+              <a class="tile" data-negi-preview-photo><div class="thumb"><img src="./assets/negi-field.webp" alt="畑に並ぶ長ネギ" loading="lazy"></div><div class="cap"><div class="meta"></div><div></div></div></a>
+              <a class="tile" data-negi-preview-photo><div class="thumb"><img src="./assets/negi-growing.webp" alt="葉を広げたネギ" loading="lazy"></div><div class="cap"><div class="meta"></div><div></div></div></a>
+              <a class="tile" data-negi-preview-photo><div class="thumb"><img src="./assets/negi-shimonita.webp" alt="収穫された下仁田ネギ" loading="lazy"></div><div class="cap"><div class="meta"></div><div></div></div></a>
             </div>
           </div>
           <div class="lane">
             <div class="lane-track animate-x reverse" id="laneTrackB">
-              <a class="tile" href="#"><div class="thumb"><img alt=""></div><div class="cap"><div class="meta"></div><div></div></div></a>
-              <a class="tile" href="#"><div class="thumb"><img alt=""></div><div class="cap"><div class="meta"></div><div></div></div></a>
-              <a class="tile" href="#"><div class="thumb"><img alt=""></div><div class="cap"><div class="meta"></div><div></div></div></a>
+              <a class="tile" data-negi-preview-photo><div class="thumb"><img src="./assets/negi-nissato.webp" alt="新里ねぎの畑" loading="lazy"></div><div class="cap"><div class="meta"></div><div></div></div></a>
+              <a class="tile" data-negi-preview-photo><div class="thumb"><img src="./assets/negi-growing.webp" alt="葉を広げたネギ" loading="lazy"></div><div class="cap"><div class="meta"></div><div></div></div></a>
+              <a class="tile" data-negi-preview-photo><div class="thumb"><img src="./assets/negi-field.webp" alt="畑に並ぶ長ネギ" loading="lazy"></div><div class="cap"><div class="meta"></div><div></div></div></a>
             </div>
           </div>
         </div>
       </div>
 
-            <div class="right-gallery" data-negi-top-gallery hidden>
+      <div class="right-gallery">
         <div class="vcol" id="vcolA">
           <div class="v-track">
             <!-- Tiles/ads in this column are rendered dynamically by /static/app.js -->
-            <a class="vtile" href="#">
-              <div class="thumb"><img alt=""></div>
+            <a class="vtile" data-negi-preview-photo>
+              <div class="thumb"><img src="./assets/negi-field.webp" alt="畑に並ぶ長ネギ" loading="lazy"></div>
               <div class="cap"><div class="meta"></div><div></div></div>
             </a>
 
-            <a class="vtile" href="#">
-              <div class="thumb"><img alt=""></div>
+            <a class="vtile" data-negi-preview-photo>
+              <div class="thumb"><img src="./assets/negi-growing.webp" alt="葉を広げたネギ" loading="lazy"></div>
               <div class="cap"><div class="meta"></div><div></div></div>
             </a>
 
-            <a class="vtile" href="#">
-              <div class="thumb"><img alt=""></div>
+            <a class="vtile" data-negi-preview-photo>
+              <div class="thumb"><img src="./assets/negi-shimonita.webp" alt="収穫された下仁田ネギ" loading="lazy"></div>
               <div class="cap"><div class="meta"></div><div></div></div>
             </a>
           </div>
@@ -85,29 +308,28 @@
         <div class="vcol" id="vcolB">
           <div class="v-track">
             <!-- Tiles/ads in this column are rendered dynamically by /static/app.js -->
-            <a class="vtile" href="#">
-              <div class="thumb"><img alt=""></div>
+            <a class="vtile" data-negi-preview-photo>
+              <div class="thumb"><img src="./assets/negi-nissato.webp" alt="新里ねぎの畑" loading="lazy"></div>
               <div class="cap"><div class="meta"></div><div></div></div>
             </a>
 
-            <a class="vtile" href="#">
-              <div class="thumb"><img alt=""></div>
+            <a class="vtile" data-negi-preview-photo>
+              <div class="thumb"><img src="./assets/negi-shimonita.webp" alt="収穫された下仁田ネギ" loading="lazy"></div>
               <div class="cap"><div class="meta"></div><div></div></div>
             </a>
 
-            <a class="vtile" href="#">
-              <div class="thumb"><img alt=""></div>
+            <a class="vtile" data-negi-preview-photo>
+              <div class="thumb"><img src="./assets/negi-field.webp" alt="畑に並ぶ長ネギ" loading="lazy"></div>
               <div class="cap"><div class="meta"></div><div></div></div>
             </a>
 
-            <a class="vtile" href="#">
-              <div class="thumb"><img alt=""></div>
+            <a class="vtile" data-negi-preview-photo>
+              <div class="thumb"><img src="./assets/negi-shimonita.webp" alt="収穫された下仁田ネギ" loading="lazy"></div>
               <div class="cap"><div class="meta"></div><div></div></div>
             </a>
           </div>
         </div>
       </div>
-    </div>
     </div>
   </section>
 
@@ -234,6 +456,19 @@
 
 
 <!-- Footer will be loaded here by JavaScript -->
+  <details class="negi-photo-credits">
+    <summary>写真クレジット</summary>
+    <ul>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Negi_20210116_160700.jpg">Negi 20210116 160700</a> — Ka23 13</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Nissato_Green_Onion_1.jpg">Nissato Green Onion 1</a> — Miyuki Meinaka</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Shimonitanegi.jpg">Shimonitanegi</a> — Modeha</li>
+      <li><a href="https://commons.wikimedia.org/wiki/File:Starr_070906-8928_Allium_fistulosum.jpg">Allium fistulosum</a> — Forest &amp; Kim Starr</li>
+    </ul>
+    <p>掲載用に画像を縮小し、表示枠に合わせてトリミングしています。
+    ライセンスは上から順に
+    <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>（2点）、<a href="https://creativecommons.org/licenses/by-sa/1.0/">CC BY-SA 1.0</a>、<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>です。</p>
+  </details>
+
 <div id="footer-container"></div>
 
   <!-- 全paper共通 -->
