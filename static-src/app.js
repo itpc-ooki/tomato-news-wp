@@ -1,3 +1,24 @@
+async function getNegiArticleTypesForPage(page = window.location.pathname.split('/').pop()) {
+  try {
+    const response = await fetch('/static/negi/menu.json');
+    if (!response.ok) return [];
+
+    const menu = await response.json();
+    return (Array.isArray(menu) ? menu : [])
+      .filter((item) => item && item.url === './' + page)
+      .map((item) => item.label);
+  } catch (_error) {
+    return [];
+  }
+}
+
+function isNegiArticleType(post, types) {
+  const articleTypes = Array.isArray(post.article_types) && post.article_types.length
+    ? post.article_types
+    : [post.article_type];
+  return articleTypes.some((type) => types.includes(String(type || '').trim()));
+}
+
 /* =====================================================================
  * WEBセミナー: Livestream admin JSON bootstrap
  * - Kept in app.js so web-seminar.html has no inline script changes.
@@ -2132,12 +2153,14 @@ function renderGraphItems(items) {
       try {
         var filters = await fetchJson('/static/' + encodeURIComponent(paper) + '/archive-filters.json');
         var articleTypes = Array.isArray(filters && filters.article_types) ? filters.article_types : [];
-        var fallbackItems = paper === 'ichigo'
+        var fallbackItems = paper === 'ichigo' || paper === 'negi'
           ? []
           : [{ key: 'featured', label: '特集記事', url: './feature.html' }];
 
         articleTypes.forEach(function (typeName) {
-          var next = buildMenuItemFromArticleType(typeName);
+          var next = paper === 'negi'
+            ? { key: encodeURIComponent(typeName), label: typeName, url: './list.html?article_type=' + encodeURIComponent(typeName) }
+            : buildMenuItemFromArticleType(typeName);
           if (next) fallbackItems.push(next);
         });
 
@@ -2157,7 +2180,6 @@ function renderGraphItems(items) {
   }
 
   async function renderDynamicMenus() {
-    if (getPaperFromPath() === 'negi') return;
     var items = await loadDynamicMenuItems();
     if (!items.length) return;
 
@@ -2779,7 +2801,8 @@ function shouldSkipHref(href) {
       if (hasFilters) {
         descEl.textContent = buildArchiveSearchSummary(filters, total);
       } else {
-        descEl.textContent = 'トマト新聞の最新記事をカテゴリー別にご覧いただけます。';
+        const paperName = getPaperFromPath() === 'negi' ? 'ネギ新聞' : 'トマト新聞';
+        descEl.textContent = paperName + 'の最新記事をカテゴリー別にご覧いただけます。';
       }
     }
   }
@@ -2824,26 +2847,26 @@ function shouldSkipHref(href) {
     });
   }
 
-  function buildArchiveFilterMasterFromPosts(posts) {
+  function buildArchiveFilterMasterFromPosts(posts, paper) {
     const all = Array.isArray(posts) ? posts : [];
     const postRegions = all.flatMap(function (post) { return getPostRegions(post); });
     return {
       article_types: Array.from(new Set(
-        ARCHIVE_DEFAULT_ARTICLE_TYPES.concat(
+        (paper === 'negi' ? [] : ARCHIVE_DEFAULT_ARTICLE_TYPES).concat(
           all.flatMap(function (post) { return getPostArticleTypes(post); })
         )
       )),
       regions: Array.from(new Set(ARCHIVE_REGION_ORDER.concat(postRegions))),
       variety_categories: Array.from(new Set(
-        ARCHIVE_DEFAULT_VARIETY_CATEGORIES.concat(
+        (paper === 'negi' ? [] : ARCHIVE_DEFAULT_VARIETY_CATEGORIES).concat(
           all.flatMap(function (post) { return getPostVarietyCategories(post); })
         )
       ))
     };
   }
 
-  function normalizeArchiveFilterMaster(data, posts) {
-    const fallback = buildArchiveFilterMasterFromPosts(posts);
+  function normalizeArchiveFilterMaster(data, posts, paper) {
+    const fallback = buildArchiveFilterMasterFromPosts(posts, paper);
     const src = data && typeof data === 'object' ? data : {};
 
     const articleTypes = Array.isArray(src.article_types) && src.article_types.length
@@ -2888,11 +2911,11 @@ function shouldSkipHref(href) {
     for (const url of candidates) {
       try {
         const data = await fetchJson(url);
-        return normalizeArchiveFilterMaster(data, posts);
+        return normalizeArchiveFilterMaster(data, posts, paper);
       } catch (_error) {}
     }
 
-    return buildArchiveFilterMasterFromPosts(posts);
+    return buildArchiveFilterMasterFromPosts(posts, paper);
   }
 
   async function loadArchivePostsForSearch(paper) {
@@ -2946,7 +2969,7 @@ function shouldSkipHref(href) {
       form.querySelector('#archive-category'),
       master.article_types,
       'すべて',
-      ARCHIVE_DEFAULT_ARTICLE_TYPES
+      getPaperFromPath() === 'negi' ? [] : ARCHIVE_DEFAULT_ARTICLE_TYPES
     );
     populateSelectOptions(
       form.querySelector('#archive-region'),
@@ -2958,7 +2981,7 @@ function shouldSkipHref(href) {
       form.querySelector('#archive-variety'),
       master.variety_categories,
       'すべて',
-      ARCHIVE_DEFAULT_VARIETY_CATEGORIES
+      getPaperFromPath() === 'negi' ? [] : ARCHIVE_DEFAULT_VARIETY_CATEGORIES
     );
   }
 
@@ -2974,9 +2997,9 @@ function shouldSkipHref(href) {
 
     bindArchiveSearchScrollButton();
 
-    populateArchiveSearchForm(form, buildArchiveFilterMasterFromPosts([]));
+    populateArchiveSearchForm(form, buildArchiveFilterMasterFromPosts([], paper));
 
-    let master = buildArchiveFilterMasterFromPosts([]);
+    let master = buildArchiveFilterMasterFromPosts([], paper);
     try {
       const posts = await loadArchivePostsForSearch(paper);
       const all = Array.isArray(posts) ? posts : [];
@@ -3433,6 +3456,9 @@ async function renderNewsSection(posts, paper) {
   const prCount = prToUse.length;
   const maxNews = Math.max(0, totalSlots - prCount);
   const newsToShow = newsPosts.slice(0, maxNews);
+
+  const negiEmpty = document.getElementById('negi-news-empty');
+  if (negiEmpty) negiEmpty.hidden = newsToShow.length > 0 || prCount > 0;
 
   // If nothing to show, hide whole section
   if (newsToShow.length === 0 && prCount === 0) {
@@ -5257,15 +5283,22 @@ async function renderDetailRelatedAndTokushu(paper, currentPost) {
   const currentId = currentPost && currentPost.id ? String(currentPost.id) : "";
   const currentType = String((currentPost && currentPost.article_type) || "").trim();
 
-  // おすすめ特集（記事タイプ: トマト特集）3件
+  const featureTypes = paper === 'negi' ? await getNegiArticleTypesForPage('feature.html') : ['トマト特集'];
+  const isFeatured = (post) => paper === 'negi'
+    ? isNegiArticleType(post, featureTypes)
+    : String(post && post.article_type || '').trim() === featureTypes[0];
+
+  // おすすめ特集（3件）
   if (tokushuRoot) {
     const tokushu = all
       .filter((p) => p && String(p.id) !== currentId)
-      .filter((p) => String((p && p.article_type) || "").trim() === "トマト特集")
+      .filter(isFeatured)
       .slice()
       .sort((a, b) => safeTimeValue(b) - safeTimeValue(a))
       .slice(0, 3);
 
+    const featureHeading = document.getElementById("detail-tokushu-title");
+    if (featureHeading) featureHeading.hidden = tokushu.length === 0;
     tokushuRoot.innerHTML = "";
     tokushu.forEach((p) => tokushuRoot.appendChild(buildDetailRelatedCard(p)));
   }
@@ -5275,7 +5308,7 @@ async function renderDetailRelatedAndTokushu(paper, currentPost) {
     const candidates = all
       .filter((p) => p && String(p.id) !== currentId)
       // keep 特集 out of 関連記事 (it's shown in おすすめ特集)
-      .filter((p) => String((p && p.article_type) || "").trim() !== "トマト特集");
+      .filter((p) => !isFeatured(p));
 
     const scored = candidates
       .map((p) => {
@@ -6763,16 +6796,13 @@ async function loadAndRenderPlacementsJson(paper) {
     const isDetail = !!getDetailContentTarget();
 
     // Top page (index.html) -> fill .vtile + SP lanes .tile
-    if (paper === 'negi' && document.querySelector('#news .grid')) {
-      const posts = await fetchJson('/static/negi/posts.json');
-      await renderNewsSection(posts, paper);
-      return;
-    }
-
     if (hasVtiles) {
       const url = `/static/${paper}/posts.json`;
       const posts = await fetchJson(url);
       latestTopPostsForHighlight = Array.isArray(posts) ? posts.slice() : [];
+      document.querySelectorAll('[data-negi-top-gallery]').forEach((gallery) => {
+        gallery.hidden = latestTopPostsForHighlight.length === 0;
+      });
       renderTopVtiles(posts);
       renderTopLaneTiles(posts); // ✅ add: fill .sp-lanes tiles too
       // ✅ Added: fill "トマトNEWS" cards (#news) from posts.json (article_type)
@@ -8676,7 +8706,7 @@ if (typeof window.switchPestTab !== "function") {
 }
 
 (function () {
-  if (!document.body || !document.body.classList.contains("page-feature")) return;
+  if (!document.querySelector('.page-feature, [data-negi-articles]')) return;
 
   // -------------------------------------------------------------------
   // Feature page local helpers (self-contained)
@@ -8807,7 +8837,7 @@ if (typeof window.switchPestTab !== "function") {
     if (noContent) noContent.style.display = "none";
   }
 
-  function buildArticleCard(post, index) {
+  function buildArticleCard(post, index, articleType = '特集') {
     const a = document.createElement("a");
     a.className = "article-card";
     a.href = post && post.url ? String(post.url) : `detail.html?id=${encodeURIComponent(post && post.id ? post.id : "")}`;
@@ -8836,7 +8866,7 @@ if (typeof window.switchPestTab !== "function") {
     const meta = document.createElement("span");
     meta.className = "article-card-number";
     const count = (typeof index === "number" && isFinite(index)) ? (index + 1) : null;
-    meta.textContent = count ? `${count}面` : "特集";
+    meta.textContent = count ? `${count}面` : articleType;
 
     const h2 = document.createElement("h2");
     h2.className = "article-card-title";
@@ -8882,7 +8912,7 @@ if (typeof window.switchPestTab !== "function") {
     return Number.isFinite(y) ? y : null;
   }
 
-  function renderFeature(posts, thisYear) {
+  function renderFeature(posts, thisYear, negiTypes) {
     const grid = document.getElementById("featureArticlesGrid");
     if (!grid) return;
 
@@ -8896,7 +8926,9 @@ if (typeof window.switchPestTab !== "function") {
     }
 
     const filtered = (Array.isArray(posts) ? posts : [])
-      .filter((p) => p && String(p.article_type || "") === "トマト特集")
+      .filter((p) => p && (negiTypes
+        ? isNegiArticleType(p, negiTypes)
+        : String(p.article_type || "") === "トマト特集"))
       .filter((p) => getPostYear(p) === selectedYear)
       .filter((p) => {
         if (!selectedSeason) return true;
@@ -8913,12 +8945,41 @@ if (typeof window.switchPestTab !== "function") {
     filtered.forEach((post, i) => grid.appendChild(buildArticleCard(post, i)));
   }
 
+  async function renderNegiArticlePage(grid, posts) {
+    const types = await getNegiArticleTypesForPage();
+    const search = document.querySelector('[data-negi-topic-search]');
+    if (search && types.length === 1) {
+      const field = document.createElement('input');
+      field.type = 'hidden';
+      field.name = 'article_type';
+      field.value = types[0];
+      search.appendChild(field);
+    }
+
+    const matchingPosts = (Array.isArray(posts) ? posts : []).filter((post) =>
+      post && isNegiArticleType(post, types)
+    );
+    if (!matchingPosts.length) return;
+
+    grid.replaceChildren(...matchingPosts.map((post) => buildArticleCard(post, null, post.article_type)));
+    const empty = document.querySelector('[data-negi-articles-empty]');
+    if (empty) empty.hidden = true;
+  }
+
   async function initFeaturePage() {
+    const grid = document.querySelector('[data-negi-articles]');
+    if (!grid && !document.getElementById('featureArticlesGrid')) return;
+
     buildDynamicYearButtons();
 
     const paper = (typeof getCurrentPaper === 'function' ? getCurrentPaper() : getCurrentPaperLocal()) || 'tomato';
     const posts = await loadPostsForFeature(paper);
+    if (grid) {
+      await renderNegiArticlePage(grid, posts);
+      return;
+    }
 
+    const negiTypes = paper === 'negi' ? await getNegiArticleTypesForPage() : null;
     const thisYear = new Date().getFullYear();
 
     const yearBtns = document.querySelectorAll("#yearSelector .selector-btn");
@@ -8927,18 +8988,18 @@ if (typeof window.switchPestTab !== "function") {
     yearBtns.forEach((btn) => {
       btn.addEventListener("click", function () {
         setActiveButton("#yearSelector", this);
-        renderFeature(posts, thisYear);
+        renderFeature(posts, thisYear, negiTypes);
       });
     });
 
     seasonBtns.forEach((btn) => {
       btn.addEventListener("click", function () {
         setActiveButton("#seasonSelector", this);
-        renderFeature(posts, thisYear);
+        renderFeature(posts, thisYear, negiTypes);
       });
     });
 
-    renderFeature(posts, thisYear);
+    renderFeature(posts, thisYear, negiTypes);
   }
 
   if (document.readyState === "loading") {

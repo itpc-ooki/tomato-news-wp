@@ -24,6 +24,7 @@
   }
 
   const paper = detectPaper();
+  const isNegi = paper === "negi";
   const DATA_URL = `/static/${paper}/varieties.json`;
   const DEFAULT_SEASON = "summer-autumn";
   const SEASON_LABELS = {
@@ -436,7 +437,7 @@
   function renderGridCard(v) {
     const img = v.image ? `<img src="${escapeHtml(v.image)}" alt="${escapeHtml(v.name)}">` : "";
     const categoryKey = (v.category || "").toString().trim();
-    const categoryLabel = CATEGORY_LABELS[categoryKey] || categoryKey || "";
+    const categoryLabel = isNegi ? categoryKey : CATEGORY_LABELS[categoryKey] || categoryKey;
     const categoryClass = categoryKey ? ` ${escapeHtml(categoryKey)}` : "";
 
     const traits = [
@@ -453,7 +454,7 @@
       return "is-none";
     }
 
-    const traitPills = traits.map((t) => {
+    const traitPills = isNegi ? "" : traits.map((t) => {
       const sym = getRes(v, [t.key]) || "";
       const cls = traitClass(sym);
       const symLabel = sym ? `<span class="trait-symbol">${escapeHtml(sym)}</span>` : "";
@@ -467,7 +468,7 @@
     }).join("");
 
     const tomv = (getRes(v, ["tomvType", "ToMV"]) || "").toString().trim();
-    const tomvBadge = tomv ? `<span class="resistance-badge">ToMV ${escapeHtml(tomv)}</span>` : "";
+    const tomvBadge = !isNegi && tomv ? `<span class="resistance-badge">ToMV ${escapeHtml(tomv)}</span>` : "";
     const seasonLabel = getSeasonLabel(v.season_slug || v.season || currentSeason);
     const seasonBadge = seasonLabel ? `<span class="resistance-badge">${escapeHtml(seasonLabel)}</span>` : "";
 
@@ -475,7 +476,7 @@
       <div class="variety-card ${v.image ? "" : "no-image"}" tabindex="0">
         <div class="card-image-hero">
           ${img}
-          <div class="card-category${categoryClass}">${escapeHtml(categoryLabel)}</div>
+          ${categoryLabel ? `<div class="card-category${categoryClass}">${escapeHtml(categoryLabel)}</div>` : ""}
         </div>
 
         <div class="card-header">
@@ -509,7 +510,7 @@
       v.company,
       v.description,
       v.category,
-      CATEGORY_LABELS[v.category] || "",
+      (isNegi ? v.category : CATEGORY_LABELS[v.category]) || "",
       getSeasonLabel(v.season_slug || v.season || ""),
     ].join(" ").toLowerCase();
 
@@ -562,7 +563,7 @@
     if (category) {
       pills.push({
         key: "category",
-        label: `カテゴリ: ${CATEGORY_LABELS[category] || category}`,
+        label: `カテゴリ: ${isNegi ? category : CATEGORY_LABELS[category] || category}`,
         onRemove: () => {
           if (el.categoryFilter) el.categoryFilter.value = "";
           setActiveTab("all");
@@ -693,6 +694,23 @@
       return;
     }
 
+    if (isNegi) {
+      const rows = list.map((v) => {
+        const link = /^https?:\/\//i.test(v.link.trim()) ? v.link.trim() : "";
+        const name = escapeHtml(v.name);
+        return `<tr>
+          <th scope="row">${link ? `<a href="${escapeHtml(link)}" target="_blank" rel="noopener">${name}</a>` : name}</th>
+          <td>${escapeHtml(v.company)}</td>
+          <td>${escapeHtml(v.description)}</td>
+        </tr>`;
+      });
+      el.gridInner.innerHTML = `<div class="variety-table-wrapper"><table class="variety-table">
+        <thead><tr><th>品種名</th><th>種苗会社</th><th>特性</th></tr></thead>
+        <tbody>${rows.join("")}</tbody>
+      </table></div>`;
+      return;
+    }
+
     const grouped = {
       large: [],
       midi: [],
@@ -716,10 +734,11 @@
 
   function populateSelectOptions() {
     if (el.categoryFilter) {
+      const categories = isNegi ? uniqueSorted(allVarieties.map((v) => v.category)) : ["large", "midi", "mini", "rootstock"];
       el.categoryFilter.innerHTML =
         `<option value="">すべて</option>` +
-        ["large", "midi", "mini", "rootstock"]
-          .map((k) => `<option value="${escapeHtml(k)}">${escapeHtml(CATEGORY_LABELS[k] || k)}</option>`)
+        categories
+          .map((k) => `<option value="${escapeHtml(k)}">${escapeHtml(isNegi ? k : CATEGORY_LABELS[k] || k)}</option>`)
           .join("");
     }
 
@@ -765,7 +784,7 @@
       id: v.id,
       link: v.link ?? "",
       name: v.name ?? "",
-      category: v.category ?? "large",
+      category: isNegi ? (CATEGORY_LABELS[v.category] ? "" : v.category ?? "") : v.category ?? "large",
       company: v.company ?? "",
       season: v.season ?? "",
       season_slug: normalizeSeasonValue(v.season_slug || v.season || ""),

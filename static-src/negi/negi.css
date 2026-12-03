@@ -1,138 +1,116 @@
-:root {
-  --accent: #367c48;
-  --accent-2: #255c34;
-  --accent-light: #edf5ed;
+:root,
+body.page-feature {
+  --accent: #367C48;
+  --accent-2: #285E37;
+  --accent-light: #EDF5EE;
 }
 
-.negi-wordmark,
-.negi-hero h1 {
-  color: var(--accent-2);
-  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif;
+.brand .negi-wordmark,
+.footer-logo .negi-wordmark {
+  display: flex;
+  align-items: center;
+  color: var(--accent);
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
   font-weight: 700;
-}
-
-.negi-wordmark {
-  font-size: clamp(1.45rem, 3vw, 2.3rem);
   white-space: nowrap;
 }
 
-.negi-header .hdr {
-  flex-flow: row wrap;
-  align-items: baseline;
-  padding: 1rem 0;
+.brand .negi-wordmark {
+  min-height: 78px;
+  margin: 10px 0 10px 12px;
+  font-size: clamp(1.4rem, 4vw, 2.5rem);
 }
 
-.negi-header .brand {
-  margin: 0;
+@media (min-width: 768px) {
+  .brand .negi-wordmark {
+    min-height: 95px;
+    margin-inline: 0;
+  }
 }
 
-.negi-header nav {
-  display: block;
+@media (min-width: 1180px) {
+  .brand .negi-wordmark {
+    min-height: 110px;
+  }
 }
 
-.negi-header nav ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .4rem 1.15rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.footer-logo .negi-wordmark {
+  font-size: 1.5rem;
 }
 
-.negi-header nav a {
-  padding: .35rem 0;
-}
-
-.negi-hero {
-  background: linear-gradient(112deg, #f3f7ed 20%, #e2efe3);
-  border-bottom: 1px solid #d5e4d6;
-}
-
-.negi-hero-inner {
-  width: min(1200px, 92vw);
-  margin: 0 auto;
-  padding: clamp(2.7rem, 7vw, 6rem) 0;
-}
-
-.negi-publisher {
-  margin: 0;
-  color: var(--accent-2);
-  font-size: .9rem;
-  font-weight: 700;
-}
-
-.negi-hero h1 {
-  margin: .25em 0 .18em;
-  font-size: clamp(3rem, 8.5vw, 7rem);
-  letter-spacing: .06em;
-  line-height: 1.12;
-}
-
-.negi-intro {
-  margin: 0;
-  color: #304638;
-  font-size: clamp(1rem, 2vw, 1.25rem);
-  line-height: 1.8;
-}
-
-.negi-hero .hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  margin: 1.6rem 0 0;
-}
-
-.negi-home .cat {
-  width: min(1200px, 92vw);
-  padding-inline: 0;
-}
-
-.negi-home .cat h2 {
-  padding-inline: 0;
+#highlight .mark,
+.sp-hero-copy .mark,
+.pr-link-emphasis {
+  color: var(--accent);
 }
 
 .negi-empty {
-  grid-column: 1 / -1;
   margin: 0;
-  padding: 1.2rem 1.4rem;
-  color: var(--muted);
+  padding: 1rem 1.25rem;
   background: var(--accent-light);
-  border: 1px solid #d5e4d6;
-  border-radius: var(--radius);
-}
-
-.negi-search-form {
-  padding: clamp(.85rem, 3vw, 1.5rem);
-  background: #f8faf6;
-  border: 1px solid #d5e4d6;
-  border-radius: var(--radius);
-  scroll-margin-top: calc(var(--hdrH, 80px) + 16px);
-}
-
-.negi-search-form .negi-search-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: .75rem;
-}
-
-.negi-footer-inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: start;
-  justify-content: space-between;
-  gap: .5rem 2rem;
-  padding-block: 1.5rem;
-}
-
-.negi-footer-inner p {
-  margin: .4rem 0;
   color: var(--muted);
 }
 
-.negi-footer-inner nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .5rem 1rem;
-  padding-top: .65rem;
+[data-negi-top-gallery][hidden] {
+  display: none !important;
+}
+
+.negi-related-articles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+
+.negi-related-articles .article-card {
+  display: block;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.negi-related-articles .article-card:hover {
+  border-color: var(--accent);
+}
+
+.negi-related-articles .article-card-title {
+  color: var(--accent);
+  font-size: 1.125rem;
+}
+
+#highlight .left-hero > .mark {
+  border-color: #367C4833;
+}
+
+@media (min-width: 769px) {
+  #highlight .band:has(.right-gallery[hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #highlight .band:has(.right-gallery[hidden]) .left-hero {
+    width: min(100%, 40rem);
+    min-height: 0;
+    margin-inline: auto;
+    gap: 1.5rem;
+  }
+}
+
+.page-survey .hero-banner {
+  background: linear-gradient(135deg, var(--accent-light), #DCEBDF);
+  box-shadow: 0 4px 12px #367C481A;
+}
+
+.page-variety .variety-table tbody tr:hover td {
+  background: var(--accent-light);
+}
+
+@media (min-width: 1180px) {
+  #highlight .left-hero > .tomato-market-data {
+    position: static;
+    width: 100%;
+    max-width: none;
+  }
+
+  #highlight .left-hero > .hero-actions {
+    margin-top: 1rem !important;
+  }
 }

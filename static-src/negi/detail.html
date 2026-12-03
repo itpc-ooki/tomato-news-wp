@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>記事詳細 | ネギ新聞</title>
+  <title>記事詳細｜ネギ新聞</title>
   <link rel="stylesheet" href="../style.css" />
-  <link rel="stylesheet" href="./negi.css" />
+  <link rel="stylesheet" href="./negi.css">
 </head>
 <body class="page-detail">
   <div id="header-container"></div>
@@ -29,7 +29,7 @@
           <time></time>
           <span></span>
         </div>
-        <h1 class="article-title">記事詳細</h1>
+        <h1 class="article-title"></h1>
       </div>
 
       <div class="detail-layout">
@@ -57,7 +57,7 @@
         </div>
 
 
-        <!-- タグ（app.js が動的に反映） -->
+<!-- タグ（app.js が動的に反映） -->
         <div class="tags-section detail-tags">
           <div class="tags-label">タグ:</div>
           <div id="article-tags" class="tags-list"></div>
@@ -74,6 +74,20 @@
             <div class="sidebar-ad" id="sidebar-ads"></div>
           </div>
 
+          <div class="sidebar-section" id="sidebar-links">
+            <h3 class="sidebar-heading">関連情報</h3>
+            <div class="related-links">
+              <div>
+                <a href="./survey.html">JA部会アンケート一覧</a>
+              </div>
+              <div>
+                <a href="./variety.html">品種情報データベース</a>
+              </div>
+              <div>
+                <a href="./pest-control.html">病害虫対策ガイド</a>
+              </div>
+            </div>
+          </div>
         </aside>
       </div>
     </div>
@@ -89,11 +103,16 @@
         <div class="columnists-grid" id="columnists-grid"></div>
       </div>
 
-    <h2 class="section-title">関連記事</h2>
-    <div id="detail-related-list"></div>
+  <!-- セクションタイトル -->
+  <h2 class="section-title">関連記事</h2>
+  <div id="detail-related-list"></div>
 
-    <h2 class="section-title">おすすめ特集</h2>
-    <div id="detail-tokushu-list"></div>
+  <!-- セクションタイトル -->
+  <h2 class="section-title" id="detail-tokushu-title" hidden>おすすめ特集</h2>
+  <div id="detail-tokushu-list"></div>
+
+</div>
+
   </div>
 
 

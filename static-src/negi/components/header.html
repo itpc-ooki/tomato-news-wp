@@ -1,14 +1,38 @@
-<header class="negi-header">
+<header>
   <div class="container hdr">
     <div class="brand">
-      <a class="negi-wordmark" href="./index.html">ネギ新聞</a>
+      <a href="./index.html">
+        <span class="negi-wordmark">ネギ新聞</span>
+      </a>
     </div>
-    <nav aria-label="メインメニュー">
-      <ul>
-        <li><a href="./index.html">トップ</a></li>
+    <nav aria-label="main">
+      <ul id="header-main-menu">
         <li><a href="./list.html">記事一覧</a></li>
-        <li><a href="./index.html#archive-search-form">アーカイブ検索</a></li>
       </ul>
     </nav>
+    <div class="hdr-actions">
+      <button class="hamb" aria-label="メニュー" onclick="toggleMobileMenu()">
+        <span class="hamb-lines" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+        </span>
+        <span class="hamb-text" aria-hidden="true">MENU</span>
+      </button>
+    </div>
   </div>
 </header>
+
+<!-- Mobile Menu -->
+<div class="mobile-menu" id="mobileMenu">
+  <div class="mobile-menu-header">
+    <div class="mobile-menu-title">メニュー</div>
+    <button class="mobile-menu-close" onclick="toggleMobileMenu()">×</button>
+  </div>
+  <div class="mobile-menu-content">
+    <ul id="mobile-main-menu">
+      <li><a href="./list.html">記事一覧</a></li>
+    </ul>
+  </div>
+</div>
+<div class="mobile-menu-overlay" id="mobileMenuOverlay" onclick="toggleMobileMenu()"></div>

@@ -731,7 +731,7 @@ private static function sync_uploads_assets(): void {
         $sort     = function_exists('get_field') ? (int) get_field('sort_order', $id) : 0;
 
         // Fallbacks
-        if ($category === '') $category = 'large';
+        if ($category === '' && $paper !== 'negi') $category = 'large';
         if (!is_array($res)) $res = [];
 
         $season_slug = sanitize_title($season_value);
@@ -897,8 +897,10 @@ private static function sync_uploads_assets(): void {
 
     if ($paper === 'negi') {
       // Publish the script with Negi because the queue syncs paper folders independently.
-      if (!copy(self::static_src_root() . '/app.js', $dst . '/app.js')) {
-        throw new RuntimeException('Could not copy the Negi frontend script.');
+      foreach (['app.js', 'variety.js'] as $asset) {
+        if (!copy(self::static_src_root() . '/' . $asset, $dst . '/' . $asset)) {
+          throw new RuntimeException('Could not copy Negi asset: ' . $asset);
+        }
       }
     }
 
@@ -1926,7 +1928,7 @@ $list[] = [
 
     // Ichigo uses 特集・レポート as its feature/news entry and must not receive
     // the Tomato-only hardcoded 特集記事 menu item.
-    if ($paper !== 'ichigo' && !isset($term_items['featured'])) {
+    if (!in_array($paper, ['ichigo', 'negi'], true) && !isset($term_items['featured'])) {
       $featured_order = isset($menu_settings_map['featured']['order']) && intval($menu_settings_map['featured']['order']) > 0
         ? intval($menu_settings_map['featured']['order'])
         : 1;

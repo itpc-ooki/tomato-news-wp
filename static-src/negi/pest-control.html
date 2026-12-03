@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>病害虫対策｜ネギ新聞</title>
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="./negi.css">
+</head>
+<body class="page-pest-control">
+
+<div id="header-container"></div>
+
+  <!-- Keyword slider injected (always visible under header) -->
+  <!-- <div id="kwbar-container"></div> -->
+
+<main class="main-wrapper">
+<div class="article-container">
+    <div class="article-header">
+      <span class="article-category">病害虫対策</span>
+      <h1 class="article-title">病虫害対策ガイド</h1>
+      <p class="article-subtitle">ネギ栽培の病害虫に関する記事を掲載します。</p>
+    </div>
+  </div>
+
+  <div class="search-section">
+    <h2 class="search-title">症状から探す</h2>
+    <form action="./list.html" method="get" class="search-input-group" data-negi-topic-search>
+      <input type="search" name="keyword" class="search-input" aria-label="病害虫・症状" placeholder="病害虫名や症状を入力">
+      <button type="submit" class="search-btn">検索する</button>
+    </form>
+  </div>
+
+  <div class="results-section">
+    <h2 class="section-title">病害虫対策の記事</h2>
+    <div class="negi-related-articles articles-grid" data-negi-articles></div>
+    <p class="negi-empty" data-negi-articles-empty>ネギの病害虫対策の記事は準備中です。</p>
+  </div>
+</main>
+
+<!-- Footer will be loaded here by JavaScript -->
+<div id="footer-container"></div>
+
+  <!-- 全paper共通 -->
+  <script src="./app.js"></script>
+</body>
+</html>

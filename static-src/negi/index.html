@@ -3,38 +3,155 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ネギ新聞</title>
-  <meta name="description" content="日本農業新聞が運営する、ネギ生産者に向けた情報サイトです。" />
-  <link rel="stylesheet" href="../style.css" />
-  <link rel="stylesheet" href="./negi.css" />
-</head>
-<body class="negi-home">
-  <div id="header-container"></div>
 
-  <main>
-    <section class="negi-hero" aria-labelledby="negi-heading">
-      <div class="negi-hero-inner">
-        <p class="negi-publisher">日本農業新聞 品目別デジタル新聞</p>
-        <h1 id="negi-heading">ネギ新聞</h1>
-        <p class="negi-intro">ネギ生産者に向けて、栽培や産地の情報をお届けします。</p>
+  <title>ネギ新聞</title>
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="./negi.css">
+</head>
+<body>
+
+<div id="header-container"></div>
+
+  <!-- <div id="kwbar-container"></div> -->
+
+  <div class="sp-hero-copy">
+    <div class="mark">ネギ新聞は、日本農業新聞が運営する<br>ネギ生産者に向けた総合情報サイトです。</div>
+  </div>
+
+  <div class="tomato-market-data sp-only-market">
+    <div class="market-header">
+      <h2 class="market-title">最新の市況データ</h2>
+    </div>
+    <p class="negi-empty">ネギの市況データは準備中です。</p>
+  </div>
+
+  <!-- SP：横レーン / PC：右2カラム縦スライド -->
+  <section id="highlight" style="border-top:none">
+    <div class="band">
+      <div class="left-hero">
+        <div class="mark">ネギ新聞は、日本農業新聞が運営する<br>ネギ生産者に向けた総合情報サイトです。</div>
+
+        <div class="tomato-market-data">
+          <div class="market-header">
+            <h2 class="market-title">最新の市況データ</h2>
+          </div>
+          <p class="negi-empty">ネギの市況データは準備中です。</p>
+        </div>
+
         <div class="hero-actions">
           <a class="btn accent" href="./list.html">記事一覧を見る</a>
-          <a class="btn" href="#archive-search-form">記事を検索する</a>
+          <button type="button" id="scroll-to-archive-search" class="btn">まずは記事を探す</button>
+        </div>
+
+        <div class="sp-lanes" data-negi-top-gallery hidden>
+          <div class="lane">
+            <div class="lane-track animate-x" id="laneTrackA">
+              <a class="tile" href="#"><div class="thumb"><img alt=""></div><div class="cap"><div class="meta"></div><div></div></div></a>
+              <a class="tile" href="#"><div class="thumb"><img alt=""></div><div class="cap"><div class="meta"></div><div></div></div></a>
+              <a class="tile" href="#"><div class="thumb"><img alt=""></div><div class="cap"><div class="meta"></div><div></div></div></a>
+            </div>
+          </div>
+          <div class="lane">
+            <div class="lane-track animate-x reverse" id="laneTrackB">
+              <a class="tile" href="#"><div class="thumb"><img alt=""></div><div class="cap"><div class="meta"></div><div></div></div></a>
+              <a class="tile" href="#"><div class="thumb"><img alt=""></div><div class="cap"><div class="meta"></div><div></div></div></a>
+              <a class="tile" href="#"><div class="thumb"><img alt=""></div><div class="cap"><div class="meta"></div><div></div></div></a>
+            </div>
+          </div>
         </div>
       </div>
-    </section>
 
-    <section id="news" aria-labelledby="negi-latest-heading">
-      <div class="cat">
-        <h2 id="negi-latest-heading">新着記事</h2>
-        <div class="grid"><p class="negi-empty">現在、掲載記事はありません。</p></div>
+            <div class="right-gallery" data-negi-top-gallery hidden>
+        <div class="vcol" id="vcolA">
+          <div class="v-track">
+            <!-- Tiles/ads in this column are rendered dynamically by /static/app.js -->
+            <a class="vtile" href="#">
+              <div class="thumb"><img alt=""></div>
+              <div class="cap"><div class="meta"></div><div></div></div>
+            </a>
+
+            <a class="vtile" href="#">
+              <div class="thumb"><img alt=""></div>
+              <div class="cap"><div class="meta"></div><div></div></div>
+            </a>
+
+            <a class="vtile" href="#">
+              <div class="thumb"><img alt=""></div>
+              <div class="cap"><div class="meta"></div><div></div></div>
+            </a>
+          </div>
+        </div>
+
+        <div class="vcol" id="vcolB">
+          <div class="v-track">
+            <!-- Tiles/ads in this column are rendered dynamically by /static/app.js -->
+            <a class="vtile" href="#">
+              <div class="thumb"><img alt=""></div>
+              <div class="cap"><div class="meta"></div><div></div></div>
+            </a>
+
+            <a class="vtile" href="#">
+              <div class="thumb"><img alt=""></div>
+              <div class="cap"><div class="meta"></div><div></div></div>
+            </a>
+
+            <a class="vtile" href="#">
+              <div class="thumb"><img alt=""></div>
+              <div class="cap"><div class="meta"></div><div></div></div>
+            </a>
+
+            <a class="vtile" href="#">
+              <div class="thumb"><img alt=""></div>
+              <div class="cap"><div class="meta"></div><div></div></div>
+            </a>
+          </div>
+        </div>
       </div>
-    </section>
+    </div>
+    </div>
+  </section>
 
-    <section id="search">
+  <!-- 新着NEWS と インフィード（記事タイアップ） -->
+  <section id="news">
     <div class="cat">
-      <h2>アーカイブ検索</h2>
-      <form id="archive-search-form" class="search-container negi-search-form" action="./list.html" method="get">
+      <h2>PickUp新聞記事</h2>
+      <p class="negi-empty" id="negi-news-empty">現在、掲載記事はありません。</p>
+      <div class="grid">
+
+
+        <!-- News cards will be injected here by /static/app.js -->
+      </div>
+    </div>
+  </section>
+
+  <!-- 協賛社動画のご紹介（CMS管理想定） -->
+  <section id="sponsor-ads">
+    <div class="cat">
+      <h2>協賛社動画のご紹介</h2>
+      <div class="lane" style="border-radius:0; background:linear-gradient(180deg,#fafafa,#fff); padding:12px">
+        <!-- sponsor_videos will be injected here by /static/app.js -->
+        <div class="lane-track animate-x" id="laneTrackVideo"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 新聞広告紹介枠（一覧タイル） -->
+  <section id="newspaper-ads">
+    <div class="cat">
+      <h2><a href="./sponsors.html" style="color:inherit; text-decoration:none;">注目農業アイテムは、<span class="pr-link-emphasis">ココ</span>をクリック（PR）</a></h2>
+      <div class="grid">
+        <a class="card" href="#" target="_blank" rel="noopener"></a>
+        <a class="card" href="#" target="_blank" rel="noopener"></a>
+        <a class="card" href="#" target="_blank" rel="noopener"></a>
+        <a class="card" href="#" target="_blank" rel="noopener"></a>
+      </div>
+    </div>
+  </section>
+
+  <section id="search">
+    <div class="cat">
+      <h2>ネギ新聞アーカイブ検索</h2>
+      <form id="archive-search-form" class="search-container" action="./list.html" method="get" style="max-width:900px; margin:0 auto; padding:20px; background:#f8f9fa; border-radius:12px;">
         <!-- キーワード検索 -->
         <div class="search-field" style="margin-bottom:20px;">
           <label for="archive-keyword" style="display:block; font-weight:600; margin-bottom:8px; font-size:0.9rem;">キーワード検索</label>
@@ -88,17 +205,38 @@
         </div>
 
         <!-- 検索ボタン -->
-        <div class="negi-search-actions">
-          <button type="submit" class="btn accent">検索する</button>
-          <button type="button" id="archive-search-clear" class="btn">条件をクリア</button>
+        <div style="text-align:center; margin-top:24px;">
+          <button type="submit" class="btn accent" style="padding:12px 48px; font-size:1rem; cursor:pointer;">検索する</button>
+          <button type="button" id="archive-search-clear" class="btn" style="padding:12px 32px; font-size:1rem; margin-left:12px; cursor:pointer;">条件をクリア</button>
         </div>
 
+        <p style="margin-top:20px; font-size:0.85rem; color:#64748b; text-align:center;">
+          ※ キーワード・カテゴリ・産地・品種・期間・会員限定条件を組み合わせて検索できます。
+        </p>
       </form>
     </div>
   </section>
-  </main>
 
-  <div id="footer-container"></div>
+
+
+<!-- SP 固定バナー（320x50/100） -->
+<div id="stickyAd" class="sticky-banner" aria-live="polite">
+  <div class="sticky-inner">
+    <div class="sticky-thumb"><img src="" alt=""></div>
+    <div>
+      <div class="sticky-title" style="font-weight:600"></div>
+      <div class="meta">タップして詳しく見る</div>
+    </div>
+    <a class="btn accent" href="#" target="_blank" rel="noopener">詳しく</a>
+    <button class="sticky-close" aria-label="広告を閉じる">閉じる</button>
+  </div>
+</div>
+
+
+<!-- Footer will be loaded here by JavaScript -->
+<div id="footer-container"></div>
+
+  <!-- 全paper共通 -->
   <script src="./app.js"></script>
 </body>
 </html>
