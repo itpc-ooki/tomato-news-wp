@@ -215,6 +215,12 @@ docker compose --env-file .env.stg exec -T static_builder \
 
 The migration reuses article types already assigned to Negi and creates missing types for Negi. It saves the menu order and URLs in 新聞マスタ and queues a Negi build.
 
+## Negi member accounts
+
+Run `wp member-registration migrate-paper-email` in the target WordPress environment to check the member email index. Use `--apply` only if the command reports the legacy global email index is ready to migrate. The per-paper index allows the same email address to register once per paper.
+
+When deploying Negi membership, include the generated `static/account/`, `static/auth.js`, `static/app.js`, and `static/style.css` when publishing the shared files. The paper queue publishes Negi’s files under `static/negi/`. Verify registration and logout on the Negi staging hostname after the shared files and WordPress code are deployed.
+
 ---
 
 # What NOT To Do

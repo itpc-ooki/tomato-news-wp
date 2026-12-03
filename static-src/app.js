@@ -1907,7 +1907,7 @@ function renderGraphItems(items) {
   // Load header component
   (async function() {
     try {
-      const components = getPaperFromPath() === 'negi' ? '/static/negi/components' : '/static/components';
+      const components = getCurrentPaper() === 'negi' ? '/static/negi/components' : '/static/components';
       const response = await fetch(`${components}/header.html`, { cache: 'no-store' });
       const html = await response.text();
       const headerContainer = document.getElementById('header-container');
@@ -2220,7 +2220,7 @@ function renderGraphItems(items) {
 // Load footer component
   (async function() {
     try {
-      const components = getPaperFromPath() === 'negi' ? '/static/negi/components' : '/static/components';
+      const components = getCurrentPaper() === 'negi' ? '/static/negi/components' : '/static/components';
       const response = await fetch(`${components}/footer.html`, { cache: 'no-store' });
       const html = await response.text();
       const footerContainer = document.getElementById('footer-container');
@@ -2334,8 +2334,9 @@ function renderGraphItems(items) {
   // =========================================================
   function getCurrentPaper() {
     const fromPath = getPaperFromPath();
-    // If we are on /static/account/... then the "paper" lives in query string
+    // Shared account pages use the site paper or the paper in the query string.
     if (!fromPath || fromPath === "account") {
+      if (window.TomatoAuth?.sessionSitePaper?.() === 'negi') return 'negi';
       const qp = getQueryParam("paper");
       return qp ? String(qp) : null;
     }
@@ -2364,6 +2365,8 @@ function renderGraphItems(items) {
     };
 
     Object.keys(ids).forEach((id) => {
+      // For Negi, auth.js owns these links so a logged-in button stays a logout action.
+      if (paper === 'negi' && (id === 'loginLogoutBtn' || id === 'mobileLoginBtn')) return;
       const el = document.getElementById(id);
       if (!el) return;
       // anchors only (buttons should not exist anymore, but keep it safe)
@@ -4399,7 +4402,10 @@ function renderSidebarAd(post) {
   // - Else: show teaser (~10%) for non-logged-in users, and show gate UI
   // =========================================================
   function isUserLoggedIn() {
-    if (getPaperFromPath() === 'negi') return false;
+    const paper = getCurrentPaper();
+    if (paper === 'negi' || window.TomatoAuth?.sessionSitePaper?.() === 'negi') {
+      return paper === 'negi' && window.TomatoAuth?.currentUser?.()?.paper === 'negi';
+    }
     try {
       // If some page exposes a dedicated helper, prefer it.
       // Guard against accidental self-recursion when this function is also assigned globally.
@@ -4689,10 +4695,6 @@ function buildTeaserHtmlFromFullHtml(fullHtml, ratioOrCount) {
     }
 
     const paper = getCurrentPaper() || "tomato";
-    if (paper === 'negi') {
-      gate.textContent = 'この記事は会員限定記事です。';
-      return;
-    }
     const loginHref = `/static/account/login.html?paper=${encodeURIComponent(paper)}`;
     const registerHref = `/static/account/register.html?paper=${encodeURIComponent(paper)}`;
 

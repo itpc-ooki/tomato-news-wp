@@ -1832,7 +1832,7 @@ HTML;
             $home = trailingslashit(home_url('/'));
             // Only use the incoming public host to determine the environment, never the target paper.
             $request_host = strtolower(trim((string) ($_SERVER['HTTP_HOST'] ?? '')));
-            if (preg_match('/^(stg-)?(tomato|ichigo)\.agrinews\.jp(?::[0-9]+)?$/D', $request_host, $matches)) {
+            if (preg_match('/^(stg-)?(tomato|ichigo|negi)\.agrinews\.jp(?::[0-9]+)?$/D', $request_host, $matches)) {
                 return 'https://' . ($matches[1] ?? '') . $paper . '.agrinews.jp/static/account/login.html';
             }
             if (!$host) {
@@ -1951,6 +1951,11 @@ HTML;
             $paper = $this->sanitize_paper_slug($paper);
             $host = wp_parse_url(home_url(), PHP_URL_HOST);
             $home = home_url('/');
+            $request_host = strtolower(trim((string) ($_SERVER['HTTP_HOST'] ?? '')));
+            if ($paper === 'negi'
+                && preg_match('/^(stg-)?negi\.agrinews\.jp(?::[0-9]+)?$/D', $request_host, $matches)) {
+                return 'https://' . ($matches[1] ?? '') . 'negi.agrinews.jp/';
+            }
             if (!$host) {
                 return trailingslashit($home) . 'static/' . rawurlencode($paper) . '/index.html';
             }
@@ -1968,13 +1973,20 @@ HTML;
 
         private function session_paper_from_request(WP_REST_Request $request) {
             $host = strtolower(trim((string) ($request->get_header('host') ?: ($_SERVER['HTTP_HOST'] ?? ''))));
-            return preg_match('/^(?:stg-)?(tomato|ichigo)\.agrinews\.jp(?::[0-9]+)?$/D', $host, $matches)
-                ? $matches[1]
-                : '';
+            if (preg_match('/^(?:stg-)?(tomato|ichigo|negi)\.agrinews\.jp(?::[0-9]+)?$/D', $host, $matches)) {
+                return $matches[1];
+            }
+            // Local previews share a host, so Negi requests include their paper explicitly.
+            if (preg_match('/^(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]+)?$/D', $host)
+                && $request->get_param('paper') === 'negi') {
+                return 'negi';
+            }
+            return '';
         }
 
         private function member_matches_session_paper(array $member, $paper) {
-            return $paper === '' || strtolower(trim((string) ($member['paper'] ?? ''))) === $paper;
+            $member_paper = strtolower(trim((string) ($member['paper'] ?? '')));
+            return $paper === $member_paper || ($paper === '' && $member_paper !== 'negi');
         }
 
         private function resolve_paper(array $params, WP_REST_Request $request) {
@@ -2050,7 +2062,7 @@ HTML;
                 }
             }
 
-            return array_values(array_unique(array_filter(array_merge(array('tomato', 'ichigo'), $papers))));
+            return array_values(array_unique(array_filter(array_merge(array('tomato', 'ichigo', 'negi'), $papers))));
         }
 
         private function sanitize_paper_slug($paper) {
@@ -2069,7 +2081,7 @@ HTML;
             $label = $this->get_paper_label($paper);
             return array(
                 'enabled'    => 1,
-                'from_email' => 'noreply@tomato.agrinews.jp',
+                'from_email' => $paper === 'negi' ? 'noreply@agrinews.jp' : 'noreply@tomato.agrinews.jp',
                 'from_name'  => $label,
                 'subject'    => $label . '会員登録完了のお知らせ',
                 'body'       => $this->get_default_body_template($paper),
@@ -2098,7 +2110,7 @@ HTML;
                 '',
                 '━━━━━━━━━━━━━━━━━━━━━━━━',
                 $label . '運営事務局',
-                'Email：info@tomato.agrinews.jp',
+                ...($paper === 'negi' ? array() : array('Email：info@tomato.agrinews.jp')),
                 '━━━━━━━━━━━━━━━━━━━━━━━━',
             ));
         }

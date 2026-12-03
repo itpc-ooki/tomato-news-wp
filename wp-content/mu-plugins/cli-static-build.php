@@ -897,7 +897,7 @@ private static function sync_uploads_assets(): void {
 
     if ($paper === 'negi') {
       // Publish the script with Negi because the queue syncs paper folders independently.
-      foreach (['app.js', 'variety.js'] as $asset) {
+      foreach (['app.js', 'auth.js', 'variety.js'] as $asset) {
         if (!copy(self::static_src_root() . '/' . $asset, $dst . '/' . $asset)) {
           throw new RuntimeException('Could not copy Negi asset: ' . $asset);
         }

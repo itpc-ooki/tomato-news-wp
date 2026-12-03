@@ -348,6 +348,10 @@
       ichigo: {
         name: 'イチゴ新聞',
         description: '日本農業新聞が運営する、イチゴ生産者のための総合情報サイトです。'
+      },
+      negi: {
+        name: 'ネギ新聞',
+        description: '日本農業新聞が運営する、ネギ生産者のための総合情報サイトです。'
       }
     };
     return profiles[paper] || {
@@ -382,6 +386,16 @@
     if (loginLink) loginLink.href = loginUrl;
     if (doneTopLink) doneTopLink.href = topUrl;
     if (doneTopLabel) doneTopLabel.textContent = `${profile.name}トップへ`;
+
+    if (paper === 'negi') {
+      document.body.dataset.paper = 'negi';
+      for (const input of document.querySelectorAll('#occupation-list input[value$="（トマト）"]')) {
+        input.value = input.value.replace('トマト', 'ネギ');
+        input.nextSibling.textContent = input.value;
+      }
+      const jaGroupName = document.getElementById('ja_group_name');
+      if (jaGroupName) jaGroupName.placeholder = '例）JA○○ ネギ部会';
+    }
 
     if (paper === 'ichigo') {
       const occupations = [
