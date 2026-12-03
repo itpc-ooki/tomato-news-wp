@@ -3450,14 +3450,14 @@ async function renderNewsSection(posts, paper) {
   if (!grid) return;
 
   const all = Array.isArray(posts) ? posts : [];
-  const targetArticleType = String(paper || "").trim() === "ichigo"
+  const paperSlug = String(paper || "").trim();
+  const targetArticleType = paperSlug === "ichigo" || paperSlug === "negi"
     ? "特集・レポート"
     : "PickUp新聞記事";
   const newsPosts = all.filter((p) => {
     if (!p) return false;
-    if (paper === 'negi') return true;
-    const primaryType = String((p && p.article_type) || "").trim();
-    const typeList = Array.isArray(p && p.article_types)
+    const primaryType = String(p.article_type || "").trim();
+    const typeList = Array.isArray(p.article_types)
       ? p.article_types.map((t) => String(t || "").trim()).filter(Boolean)
       : [];
     return primaryType === targetArticleType || typeList.includes(targetArticleType);
@@ -6834,7 +6834,7 @@ async function loadAndRenderPlacementsJson(paper) {
       }
       renderTopVtiles(posts);
       renderTopLaneTiles(posts); // ✅ add: fill .sp-lanes tiles too
-      // ✅ Added: fill "トマトNEWS" cards (#news) from posts.json (article_type)
+      // Fill the homepage news cards from posts.json by article type.
       await renderNewsSection(posts, paper);
 
       // ✅ Added: fill market UI from market.json (PC + SP)
