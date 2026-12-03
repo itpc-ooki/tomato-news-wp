@@ -14,7 +14,7 @@ final class Negi_Article_Types_Migration {
   private const ITEMS = [
     ['お役立ちコラム', 'negi-helpful-articles'],
     ['特集・レポート', 'negi-features-reports'],
-    ['ＪＡ部会アンケート', 'negi-ja-division-survey'],
+    ['ＪＡ部会アンケート', 'negi-ja-division-survey', './survey.html'],
     ['ネギ品種名鑑', 'negi-variety-guide'],
     ['動画チャンネル', 'negi-video-channel', './web-seminar.html'],
     ['病害虫情報', 'negi-pest-information', './pest-control.html'],
