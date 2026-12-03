@@ -79,6 +79,9 @@ final class Negi_Newspaper_Migration {
         : "Newspaper master #{$master->ID} already uses negi."));
     foreach ($terms as $taxonomy => [$legacy, $canonical]) {
       $action = $legacy ? ($canonical ? 'Merge' : 'Rename') : ($canonical ? 'Keep' : 'Create');
+      if (!$legacy && self::needs_paper_name_update($taxonomy, $canonical)) {
+        $action = 'Rename';
+      }
       WP_CLI::log("{$action} the {$taxonomy} term for negi.");
     }
     WP_CLI::log(sprintf('Update %d term ownership record(s) and %d JA survey target(s).', count($ownership), count($surveys)));
@@ -210,11 +213,19 @@ final class Negi_Newspaper_Migration {
     return [$legacy, $canonical];
   }
 
+  private static function needs_paper_name_update(string $taxonomy, ?WP_Term $term): bool {
+    return $taxonomy === 'paper' && $term && strcasecmp(trim($term->name), self::LEGACY) === 0;
+  }
+
   private static function migrate_term(string $taxonomy, ?WP_Term $legacy, ?WP_Term $canonical): void {
     if (!$canonical) {
+      $fields = ['slug' => self::PAPER];
+      if (self::needs_paper_name_update($taxonomy, $legacy)) {
+        $fields['name'] = self::PAPER;
+      }
       $result = $legacy
-        ? wp_update_term($legacy->term_id, $taxonomy, ['slug' => self::PAPER])
-        : wp_insert_term(self::TITLE, $taxonomy, ['slug' => self::PAPER]);
+        ? wp_update_term($legacy->term_id, $taxonomy, $fields)
+        : wp_insert_term($taxonomy === 'paper' ? self::PAPER : self::TITLE, $taxonomy, $fields);
       self::check_result($result, "Set up the {$taxonomy} term");
       $updated_term = get_term((int) $result['term_id'], $taxonomy);
       if (!$updated_term instanceof WP_Term || $updated_term->slug !== self::PAPER) {
@@ -222,10 +233,18 @@ final class Negi_Newspaper_Migration {
       }
       return;
     }
-    if (!$legacy) {
-      return;
+    if ($legacy) {
+      self::merge_terms($taxonomy, $legacy, $canonical);
     }
+    if (self::needs_paper_name_update($taxonomy, $canonical)) {
+      self::check_result(
+        wp_update_term($canonical->term_id, $taxonomy, ['name' => self::PAPER]),
+        'Rename the Negi paper term'
+      );
+    }
+  }
 
+  private static function merge_terms(string $taxonomy, WP_Term $legacy, WP_Term $canonical): void {
     $canonical_id = (int) $canonical->term_id;
     $legacy_id = (int) $legacy->term_id;
     $objects = get_objects_in_term($legacy_id, $taxonomy);
