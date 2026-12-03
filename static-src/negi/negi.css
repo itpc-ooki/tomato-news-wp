@@ -5,38 +5,14 @@ body.page-feature {
   --accent-light: #EDF5EE;
 }
 
-.brand .negi-wordmark,
 .footer-logo .negi-wordmark {
   display: flex;
   align-items: center;
   color: var(--accent);
   font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+  font-size: 1.5rem;
   font-weight: 700;
   white-space: nowrap;
-}
-
-.brand .negi-wordmark {
-  min-height: 78px;
-  margin: 10px 0 10px 12px;
-  font-size: clamp(1.4rem, 4vw, 2.5rem);
-}
-
-@media (min-width: 768px) {
-  .brand .negi-wordmark {
-    min-height: 95px;
-    margin-inline: 0;
-  }
-}
-
-@media (min-width: 1180px) {
-  .brand .negi-wordmark {
-    min-height: 110px;
-    font-size: 3.5rem;
-  }
-}
-
-.footer-logo .negi-wordmark {
-  font-size: 1.5rem;
 }
 
 #highlight .mark,
