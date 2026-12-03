@@ -15,7 +15,7 @@ final class Negi_Article_Types_Migration {
     ['お役立ちコラム', 'negi-helpful-articles'],
     ['特集・レポート', 'negi-features-reports'],
     ['ＪＡ部会アンケート', 'negi-ja-division-survey', './survey.html'],
-    ['ネギ品種名鑑', 'negi-variety-guide'],
+    ['ネギ品種名鑑', 'negi-variety-guide', './variety.html'],
     ['動画チャンネル', 'negi-video-channel', './web-seminar.html'],
     ['病害虫情報', 'negi-pest-information', './pest-control.html'],
     ['日本農業新聞記事', 'negi-agrinews-articles'],

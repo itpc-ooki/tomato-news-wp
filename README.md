@@ -203,7 +203,7 @@ Use `.env.local` for local development and the deployment's production env file 
 
 ## Negi article types and menu
 
-After the Negi newspaper master is ready, preview and apply the menu migration in each deployment environment.
+After deploying the code and setting up the Negi newspaper master, preview and apply the menu migration in the staging and production WordPress databases. The migration also updates settings on databases where it has already run.
 
 ```sh
 docker compose --env-file .env.stg exec -T static_builder \
@@ -214,6 +214,18 @@ docker compose --env-file .env.stg exec -T static_builder \
 ```
 
 The migration reuses article types already assigned to Negi and creates missing types for Negi. It saves the menu order and URLs in 新聞マスタ and queues a Negi build.
+
+After the build is published, check the seven entries in `/static/negi/menu.json` against this order and these destinations.
+
+| Order | Menu | Destination |
+|---:|---|---|
+| 1 | お役立ちコラム | `./list.html` filtered by 記事タイプ |
+| 2 | 特集・レポート | `./list.html` filtered by 記事タイプ |
+| 3 | ＪＡ部会アンケート | `./survey.html` |
+| 4 | ネギ品種名鑑 | `./variety.html` |
+| 5 | 動画チャンネル | `./web-seminar.html` |
+| 6 | 病害虫情報 | `./pest-control.html` |
+| 7 | 日本農業新聞記事 | `./list.html` filtered by 記事タイプ |
 
 ## Negi market data
 
