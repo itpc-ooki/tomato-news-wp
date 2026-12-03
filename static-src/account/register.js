@@ -534,6 +534,7 @@
   function marketLabel(item) {
     const supplied = text(item && (item.label || item.name || item.variety_name)).trim();
     if (supplied) return supplied;
+    if (paper === 'negi') return text(item && item.variety).trim() || '市況';
     const labels = {
       big: '大玉トマト',
       mid: '中玉トマト',

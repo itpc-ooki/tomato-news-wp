@@ -215,6 +215,10 @@ docker compose --env-file .env.stg exec -T static_builder \
 
 The migration reuses article types already assigned to Negi and creates missing types for Negi. It saves the menu order and URLs in 新聞マスタ and queues a Negi build.
 
+## Negi market data
+
+After setting up the Negi newspaper, run `wp negi market seed` to preview the migration and `wp negi market seed --apply` to create the missing 市況データ entries. The initial price and volume are zero, and the date uses the WordPress site’s current date. Existing entries for 白ネギ、青ネギ、小ネギ are preserved. Applying the migration queues a Negi build.
+
 ## Negi member accounts
 
 Run `wp member-registration migrate-paper-email` in the target WordPress environment to check the member email index. Use `--apply` only if the command reports the legacy global email index is ready to migrate. The per-paper index allows the same email address to register once per paper.

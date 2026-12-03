@@ -5355,6 +5355,11 @@ async function renderDetailRelatedAndTokushu(paper, currentPost) {
   }
 
   function mapVarietyKeyToCode(varietyKey, paper) {
+    if (paper === 'negi') {
+      const key = String(varietyKey || '').toLowerCase();
+      return ['negi-white', 'negi-green', 'negi-small'].includes(key) ? key : null;
+    }
+
     if (String(paper || '').toLowerCase() === 'ichigo') {
       switch (String(varietyKey || '').toLowerCase()) {
         case 'ichigo':
@@ -5507,7 +5512,7 @@ async function renderDetailRelatedAndTokushu(paper, currentPost) {
 
   async function loadAndRenderMarketJson(paper) {
     // Only for pages that actually have market UI
-    if (!hasMarketUi() || paper === 'negi') return;
+    if (!hasMarketUi()) return;
 
     const url = `/static/${paper}/market.json`;
     try {
