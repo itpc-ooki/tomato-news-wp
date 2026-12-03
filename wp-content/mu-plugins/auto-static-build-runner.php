@@ -214,8 +214,9 @@ self::lock();
 
       'トマト' => 'tomato',
       'トマト新聞' => 'tomato',
-      'ねぎ' => 'leek',
-      'ネギ' => 'leek',
+      'ねぎ' => 'negi',
+      'ネギ' => 'negi',
+      'ネギ新聞' => 'negi',
       'リーク' => 'leek',
       'いちご' => 'ichigo',
       'イチゴ' => 'ichigo',

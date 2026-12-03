@@ -1886,7 +1886,8 @@ function renderGraphItems(items) {
   // Load header component
   (async function() {
     try {
-      const response = await fetch('/static/components/header.html', { cache: 'no-store' });
+      const components = getPaperFromPath() === 'negi' ? '/static/negi/components' : '/static/components';
+      const response = await fetch(`${components}/header.html`, { cache: 'no-store' });
       const html = await response.text();
       const headerContainer = document.getElementById('header-container');
       if (headerContainer) {
@@ -2156,6 +2157,7 @@ function renderGraphItems(items) {
   }
 
   async function renderDynamicMenus() {
+    if (getPaperFromPath() === 'negi') return;
     var items = await loadDynamicMenuItems();
     if (!items.length) return;
 
@@ -2194,7 +2196,8 @@ function renderGraphItems(items) {
 // Load footer component
   (async function() {
     try {
-      const response = await fetch('/static/components/footer.html', { cache: 'no-store' });
+      const components = getPaperFromPath() === 'negi' ? '/static/negi/components' : '/static/components';
+      const response = await fetch(`${components}/footer.html`, { cache: 'no-store' });
       const html = await response.text();
       const footerContainer = document.getElementById('footer-container');
       if (footerContainer) {
@@ -3407,6 +3410,7 @@ async function renderNewsSection(posts, paper) {
     : "PickUp新聞記事";
   const newsPosts = all.filter((p) => {
     if (!p) return false;
+    if (paper === 'negi') return true;
     const primaryType = String((p && p.article_type) || "").trim();
     const typeList = Array.isArray(p && p.article_types)
       ? p.article_types.map((t) => String(t || "").trim()).filter(Boolean)
@@ -3432,6 +3436,7 @@ async function renderNewsSection(posts, paper) {
 
   // If nothing to show, hide whole section
   if (newsToShow.length === 0 && prCount === 0) {
+    if (paper === 'negi') return;
     if (section) section.style.display = "none";
     grid.innerHTML = "";
     return;
@@ -4366,6 +4371,7 @@ function renderSidebarAd(post) {
   // - Else: show teaser (~10%) for non-logged-in users, and show gate UI
   // =========================================================
   function isUserLoggedIn() {
+    if (getPaperFromPath() === 'negi') return false;
     try {
       // If some page exposes a dedicated helper, prefer it.
       // Guard against accidental self-recursion when this function is also assigned globally.
@@ -4655,6 +4661,10 @@ function buildTeaserHtmlFromFullHtml(fullHtml, ratioOrCount) {
     }
 
     const paper = getCurrentPaper() || "tomato";
+    if (paper === 'negi') {
+      gate.textContent = 'この記事は会員限定記事です。';
+      return;
+    }
     const loginHref = `/static/account/login.html?paper=${encodeURIComponent(paper)}`;
     const registerHref = `/static/account/register.html?paper=${encodeURIComponent(paper)}`;
 
@@ -6753,6 +6763,12 @@ async function loadAndRenderPlacementsJson(paper) {
     const isDetail = !!getDetailContentTarget();
 
     // Top page (index.html) -> fill .vtile + SP lanes .tile
+    if (paper === 'negi' && document.querySelector('#news .grid')) {
+      const posts = await fetchJson('/static/negi/posts.json');
+      await renderNewsSection(posts, paper);
+      return;
+    }
+
     if (hasVtiles) {
       const url = `/static/${paper}/posts.json`;
       const posts = await fetchJson(url);

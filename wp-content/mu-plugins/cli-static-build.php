@@ -895,6 +895,13 @@ private static function sync_uploads_assets(): void {
     // so new files under /static-src/{paper}/ are automatically published without code changes.
     self::rcopy($src, $dst);
 
+    if ($paper === 'negi') {
+      // Publish the script with Negi because the queue syncs paper folders independently.
+      if (!copy(self::static_src_root() . '/app.js', $dst . '/app.js')) {
+        throw new RuntimeException('Could not copy the Negi frontend script.');
+      }
+    }
+
     // Rewrite only the paper currently being built.
     // /static/{paper}/ is already one directory below /static.
     self::rewrite_static_prefix_in_html_under($dst, 1);
