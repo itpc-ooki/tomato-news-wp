@@ -458,7 +458,7 @@ add_action('admin_notices', function () {
  *   visibility, order, and URL from the newspaper edit screen.
  */
 if (!function_exists('tomato_normalize_global_menu_item_from_term')) {
-  function tomato_normalize_global_menu_item_from_term($term): ?array {
+  function tomato_normalize_global_menu_item_from_term($term, string $paper = ''): ?array {
     if (!($term instanceof WP_Term)) return null;
 
     $name = isset($term->name) ? trim((string) $term->name) : '';
@@ -468,6 +468,10 @@ if (!function_exists('tomato_normalize_global_menu_item_from_term')) {
     $key = $slug !== '' ? $slug : sanitize_title($name);
     $label = $name;
     $url = './list.html?article_type=' . rawurlencode($name);
+
+    if ($paper === 'negi') {
+      return ['key' => $key, 'label' => $label, 'url' => $url];
+    }
 
     switch ($name) {
       case 'トマトNEWS':
@@ -544,7 +548,7 @@ if (!function_exists('tomato_normalize_global_menu_item_from_term')) {
 if (!function_exists('tomato_get_global_menu_default_items')) {
   function tomato_get_global_menu_default_items(string $paper = ''): array {
     $paper = sanitize_title($paper);
-    $items = [
+    $items = $paper === 'negi' ? [] : [
       'featured' => [
         'key' => 'featured',
         'label' => '特集記事',
@@ -561,12 +565,17 @@ if (!function_exists('tomato_get_global_menu_default_items')) {
     if (!is_wp_error($terms) && !empty($terms)) {
       foreach ($terms as $term) {
         if ($paper !== '' && function_exists('tomato_article_type_belongs_to_paper') && !tomato_article_type_belongs_to_paper($term, $paper)) continue;
-        $item = tomato_normalize_global_menu_item_from_term($term);
+        $item = tomato_normalize_global_menu_item_from_term($term, $paper);
         if (!is_array($item)) continue;
 
         $key = isset($item['key']) ? sanitize_title((string) $item['key']) : '';
         $label = isset($item['label']) ? trim((string) $item['label']) : '';
         if ($key === '' || $label === '') continue;
+
+        if ($paper === 'negi') {
+          $items[$key] = $item + ['order' => 999];
+          continue;
+        }
 
         $current = isset($items[$key]) && is_array($items[$key]) ? $items[$key] : [];
         $current_label = isset($current['label']) ? trim((string) $current['label']) : '';
@@ -601,6 +610,7 @@ if (!function_exists('tomato_get_global_menu_default_items')) {
     }
 
     $items = array_values($items);
+    if ($paper === 'negi') return $items;
 
     $preferred_order = [
       'featured',

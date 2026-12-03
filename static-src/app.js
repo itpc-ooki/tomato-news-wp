@@ -2150,17 +2150,19 @@ function renderGraphItems(items) {
         };
       }).filter(Boolean)));
     } catch (menuError) {
+      if (paper === 'negi') {
+        console.warn('[menu] Negi menu.json load failed:', menuError);
+        return [];
+      }
       try {
         var filters = await fetchJson('/static/' + encodeURIComponent(paper) + '/archive-filters.json');
         var articleTypes = Array.isArray(filters && filters.article_types) ? filters.article_types : [];
-        var fallbackItems = paper === 'ichigo' || paper === 'negi'
+        var fallbackItems = paper === 'ichigo'
           ? []
           : [{ key: 'featured', label: '特集記事', url: './feature.html' }];
 
         articleTypes.forEach(function (typeName) {
-          var next = paper === 'negi'
-            ? { key: encodeURIComponent(typeName), label: typeName, url: './list.html?article_type=' + encodeURIComponent(typeName) }
-            : buildMenuItemFromArticleType(typeName);
+          var next = buildMenuItemFromArticleType(typeName);
           if (next) fallbackItems.push(next);
         });
 

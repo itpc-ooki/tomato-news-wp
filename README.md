@@ -201,6 +201,20 @@ docker compose --env-file .env.stg exec -T static_builder \
 
 Use `.env.local` for local development and the deployment's production env file for production. The migration reuses the existing ねぎ新聞 master or creates it when missing. It sets both the newspaper slug and the output directory to `negi`.
 
+## Negi article types and menu
+
+After the Negi newspaper master is ready, preview and apply the menu migration in each deployment environment.
+
+```sh
+docker compose --env-file .env.stg exec -T static_builder \
+  wp --path=/var/www/html --allow-root negi migrate-article-types
+
+docker compose --env-file .env.stg exec -T static_builder \
+  wp --path=/var/www/html --allow-root negi migrate-article-types --apply
+```
+
+The migration reuses article types already assigned to Negi and creates missing types for Negi. It saves the menu order and URLs in 新聞マスタ and queues a Negi build.
+
 ---
 
 # What NOT To Do
