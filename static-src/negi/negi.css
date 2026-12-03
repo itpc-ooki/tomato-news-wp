@@ -87,8 +87,12 @@ body.page-feature {
   background: var(--accent-light);
 }
 
-[data-negi-preview-photo]:not([href]) .cap {
-  display: none;
+#highlight:not(.has-negi-articles) :is(.right-gallery, .sp-lanes) {
+  visibility: hidden;
+}
+
+#highlight :is(a.vtile, .sp-lanes a.tile):not([href]) {
+  display: none !important;
 }
 
 .market-card[data-variety] {
@@ -110,11 +114,4 @@ body.page-feature {
   cursor: default;
   font: inherit;
   opacity: 1;
-}
-
-.negi-photo-credits {
-  width: min(1200px, calc(100% - 2rem));
-  margin: 1rem auto;
-  color: var(--muted);
-  font-size: .85rem;
 }

@@ -3739,30 +3739,22 @@ async function renderNewsSection(posts, paper) {
     window.__renderMobileHighlightLayout = renderMobileHighlightLayout;
   }
 
-  function showEmptyTopTile(tile) {
-    if (tile.hasAttribute("data-negi-preview-photo")) {
-      tile.removeAttribute("href");
-      return;
-    }
-
-    tile.style.display = "none";
-  }
-
   function renderTopVtiles(posts) {
     const vtiles = getTopVtiles();
     if (vtiles.length === 0) return;
 
     if (!Array.isArray(posts) || posts.length === 0) {
-      // Handle empty article slots without touching ads
-      vtiles.forEach(showEmptyTopTile);
+      // If no posts, hide the vtile anchors (do not touch ads)
+      vtiles.forEach((a) => (a.style.display = "none"));
       return;
     }
 
     vtiles.forEach((a, idx) => {
       const post = posts[idx];
 
+      // If more vtiles than posts, hide extras
       if (!post) {
-        showEmptyTopTile(a);
+        a.style.display = "none";
         return;
       }
 
@@ -3823,7 +3815,7 @@ async function renderNewsSection(posts, paper) {
     if (tiles.length === 0) return;
 
     if (!Array.isArray(posts) || posts.length === 0) {
-      tiles.forEach(showEmptyTopTile);
+      tiles.forEach((a) => (a.style.display = "none"));
       return;
     }
 
@@ -3831,7 +3823,7 @@ async function renderNewsSection(posts, paper) {
       const post = posts[idx];
 
       if (!post) {
-        showEmptyTopTile(a);
+        a.style.display = "none";
         return;
       }
 
@@ -6808,6 +6800,9 @@ async function loadAndRenderPlacementsJson(paper) {
       const url = `/static/${paper}/posts.json`;
       const posts = await fetchJson(url);
       latestTopPostsForHighlight = Array.isArray(posts) ? posts.slice() : [];
+      if (paper === 'negi' && latestTopPostsForHighlight.length > 0) {
+        document.getElementById('highlight')?.classList.add('has-negi-articles');
+      }
       renderTopVtiles(posts);
       renderTopLaneTiles(posts); // ✅ add: fill .sp-lanes tiles too
       // ✅ Added: fill "トマトNEWS" cards (#news) from posts.json (article_type)
