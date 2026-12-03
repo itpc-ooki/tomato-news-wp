@@ -1337,7 +1337,7 @@
 // ===============================
 (function(){
   try{
-    const allowed = ['tomato','leek','ichigo'];
+    const allowed = ['tomato','negi','ichigo'];
     let paper = '';
 
     // 1) Query param (login/register links should pass ?paper=)
@@ -1490,7 +1490,7 @@
   const isLoginPage = /\/account\/login\.html$/i.test(path) || /\/static\/account\/login\.html$/i.test(path);
   if (!isLoginPage) return;
 
-  const allowed = ['tomato','leek','ichigo'];
+  const allowed = ['tomato','negi','ichigo'];
 
   function detectPaper(){
     const sitePaper = window.TomatoAuth?.sessionSitePaper?.();
@@ -1713,7 +1713,7 @@
 (function(){
   if (window.__detectPaper && window.__paperTop) return;
 
-  var allowed = ['tomato','leek','ichigo'];
+  var allowed = ['tomato','negi','ichigo'];
   window.__tomatoAllowedPapers = allowed;
 
   function staticRoot(){

@@ -336,7 +336,7 @@ class Tomato_Auto_Static_Build_Queue
     $papers = [];
 
     // 品種マスタ uses the built-in category taxonomy as the paper selector
-    // (example: tomato/leek/ichigo).
+    // (example: tomato/negi/ichigo).
     $cat_slugs = wp_get_post_terms($post_id, 'category', ['fields' => 'slugs']);
     if (is_array($cat_slugs)) {
       $papers = array_merge($papers, $cat_slugs);
@@ -473,7 +473,7 @@ class Tomato_Auto_Static_Build_Queue
     // Prefer explicit taxonomy/category slugs on the edited post.
     $papers = [];
 
-    // 1) WordPress built-in categories (used in your staging admin: tomato/leek/...).
+    // 1) WordPress built-in categories (used in your staging admin: tomato/negi/...).
     $cat_slugs = wp_get_post_terms($post_id, 'category', ['fields' => 'slugs']);
     if (is_array($cat_slugs)) {
       foreach ($cat_slugs as $slug) {
@@ -522,7 +522,8 @@ class Tomato_Auto_Static_Build_Queue
     // Known mappings (you can extend this if needed).
     $map = [
       'tomato' => 'tomato',
-      'leek' => 'leek',
+      'negi' => 'negi',
+      'leek' => 'negi',
       'ichigo' => 'ichigo',
 
       // Japanese label variants -> slug
@@ -531,7 +532,8 @@ class Tomato_Auto_Static_Build_Queue
       'ねぎ' => 'negi',
       'ネギ' => 'negi',
       'ネギ新聞' => 'negi',
-      'リーク' => 'leek',
+      'ねぎ新聞' => 'negi',
+      'リーク' => 'negi',
       'いちご' => 'ichigo',
       'イチゴ' => 'ichigo',
       '苺' => 'ichigo',

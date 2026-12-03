@@ -2055,6 +2055,9 @@ HTML;
 
         private function sanitize_paper_slug($paper) {
             $paper = sanitize_key((string) $paper);
+            if ($paper === 'leek') {
+                return 'negi';
+            }
             $papers = $this->get_papers();
             if (!$paper || !in_array($paper, $papers, true)) {
                 return 'tomato';
@@ -2103,7 +2106,7 @@ HTML;
         private function get_paper_label($paper) {
             $map = array(
                 'tomato'     => 'トマト新聞',
-                'leek'       => 'リーク新聞',
+                'negi'       => 'ネギ新聞',
                 'ichigo' => 'イチゴ新聞',
             );
             if (isset($map[$paper])) {

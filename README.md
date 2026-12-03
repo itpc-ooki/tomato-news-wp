@@ -157,7 +157,7 @@ Bucket: tomatonews-static-stg
 
 /static
 /tomato
-/leek
+/negi
 /ichigo
 
 ```
@@ -184,6 +184,22 @@ https://stg-tomato.agrinews.jp/
 | Local | Template development |
 | Staging | Static build verification |
 | Production | Public release (planned separation) |
+
+---
+
+## Negi newspaper migration
+
+Run this once per WordPress database after deploying the Negi code. The first command previews the migration. The second applies it and queues the Negi static build.
+
+```sh
+docker compose --env-file .env.stg exec -T static_builder \
+  wp --path=/var/www/html --allow-root negi migrate-newspaper
+
+docker compose --env-file .env.stg exec -T static_builder \
+  wp --path=/var/www/html --allow-root negi migrate-newspaper --apply
+```
+
+Use `.env.local` for local development and the deployment's production env file for production. The migration reuses the existing ねぎ新聞 master or creates it when missing. It sets both the newspaper slug and the output directory to `negi`.
 
 ---
 

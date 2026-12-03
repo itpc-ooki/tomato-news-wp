@@ -203,7 +203,7 @@ function isNegiArticleType(post, types) {
 })();
 
 /**
- * Global app.js for all papers (tomato/leek/ichigo/...)
+ * Global app.js for all papers (tomato/negi/ichigo/...)
  *
  * Expected generated files:
  *  - /static/{paper}/posts.json         (list)

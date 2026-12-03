@@ -209,7 +209,8 @@ self::lock();
 
     $map = [
       'tomato' => 'tomato',
-      'leek' => 'leek',
+      'negi' => 'negi',
+      'leek' => 'negi',
       'ichigo' => 'ichigo',
 
       'トマト' => 'tomato',
@@ -217,7 +218,8 @@ self::lock();
       'ねぎ' => 'negi',
       'ネギ' => 'negi',
       'ネギ新聞' => 'negi',
-      'リーク' => 'leek',
+      'ねぎ新聞' => 'negi',
+      'リーク' => 'negi',
       'いちご' => 'ichigo',
       'イチゴ' => 'ichigo',
       '苺' => 'ichigo',

@@ -495,7 +495,6 @@ if (!class_exists('Tomato_Contact_Inquiry_Manager')) {
         private function get_supported_papers() {
             return array(
                 'tomato' => 'トマト新聞',
-                'leek'   => 'ねぎ新聞',
                 'negi'   => 'ネギ新聞',
                 'ichigo' => 'いちご新聞',
             );

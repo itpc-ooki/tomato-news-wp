@@ -299,14 +299,16 @@ if (!class_exists('Tomato_Scheduled_Post_Actions')) {
 
             $map = [
                 'tomato' => 'tomato',
-                'leek' => 'leek',
+                'negi' => 'negi',
+                'leek' => 'negi',
                 'ichigo' => 'ichigo',
                 'トマト' => 'tomato',
                 'トマト新聞' => 'tomato',
                 'ねぎ' => 'negi',
                 'ネギ' => 'negi',
                 'ネギ新聞' => 'negi',
-                'リーク' => 'leek',
+                'ねぎ新聞' => 'negi',
+                'リーク' => 'negi',
                 'いちご' => 'ichigo',
                 'イチゴ' => 'ichigo',
                 '苺' => 'ichigo',
