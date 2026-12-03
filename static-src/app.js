@@ -676,6 +676,9 @@ function isNegiArticleType(post, types) {
 
 
     async function loadSurveyTopData() {
+      if (document.body.hasAttribute("data-survey-clean-url") && window.__tnLoadSurveyTopJsonForYearSelector) {
+        return window.__tnLoadSurveyTopJsonForYearSelector();
+      }
       const paper = getPaperLocal();
       const candidates = [
         `/static/${encodeURIComponent(paper)}/survey-top.json`,
@@ -973,13 +976,15 @@ function renderGraphItems(items) {
       if (window.__JA_SURVEY_RENDERED__) return;
       try {
         const posts = await loadSurveyData();
-        const filteredPosts = filterSurveyPostsByCurrentState(posts);
-        const prefectureMap = buildPrefectureIndex(filteredPosts);
         const select = document.getElementById("prefectureSelect");
         const searchBtn = document.getElementById("surveySearchButton");
 
         try {
           const surveyTopData = await loadSurveyTopData();
+          if (document.body.hasAttribute("data-survey-clean-url") && !getRequestedSurveyKey().year) {
+            const defaultYear = window.__tnGetSurveyYearOptions?.(surveyTopData)[0];
+            if (defaultYear) document.body.dataset.surveyYear = defaultYear.value;
+          }
           const entry = pickSurveyTopEntry(surveyTopData);
           if (entry) {
             applySurveyTopEntry(entry);
@@ -992,6 +997,7 @@ function renderGraphItems(items) {
           }
         }
 
+        const prefectureMap = buildPrefectureIndex(filterSurveyPostsByCurrentState(posts));
         if (!prefectureMap.size) {
           const empty = document.getElementById("associationEmptyMessage");
           const section = document.getElementById("associationSection");
@@ -9849,7 +9855,7 @@ JA Survey Year Selector Helpers
     return getDefaultSurveyYearOptions();
   };
 
-  window.__tnLoadSurveyTopJsonForYearSelector = async function() {
+  async function loadSurveyTopJsonForYearSelector() {
     const getPaper = function() {
       try {
         const path = String(window.location.pathname || "");
@@ -9884,6 +9890,12 @@ JA Survey Year Selector Helpers
     }
     if (lastError) throw lastError;
     return null;
+  }
+
+  let surveyTopRequest;
+  window.__tnLoadSurveyTopJsonForYearSelector = function() {
+    if (!surveyTopRequest) surveyTopRequest = loadSurveyTopJsonForYearSelector();
+    return surveyTopRequest;
   };
 })();
 
@@ -10005,9 +10017,12 @@ JA Survey Year + Season Switching
     if (!availableYears.length) return;
 
     if (!state.year || availableYears.indexOf(state.year) === -1) {
+      const keepCleanUrl = !state.year && document.body.hasAttribute("data-survey-clean-url");
       state.year = availableYears[0];
-      if (document.body) {
-        document.body.setAttribute("data-survey-year", state.year);
+      if (keepCleanUrl) {
+        document.body.dataset.surveyYear = state.year;
+        syncTabs();
+        return;
       }
       navigateWithState();
     }
