@@ -18,21 +18,42 @@ body.page-feature {
   color: var(--muted);
 }
 
-.negi-sample-video {
-  max-width: 720px;
-  margin: 0 auto 2rem;
-  padding: 0 1rem;
+.page-web-seminar .past-seminars-section {
+  padding-top: clamp(2rem, 5vw, 4.75rem);
 }
 
-.negi-sample-video .live-player iframe {
+.page-web-seminar .seminar-video-wrapper {
+  display: block;
+}
+
+.page-web-seminar .video-player-wrapper iframe {
   border: 0;
 }
 
-.negi-sample-video a {
-  display: inline-block;
-  margin-top: .75rem;
-  color: var(--accent);
-  text-decoration: underline;
+.page-web-seminar #videoModal .modal-close {
+  top: 0.5rem;
+  right: 0.5rem;
+}
+
+.page-web-seminar #videoModal .paywall-btn-register {
+  background: var(--accent);
+}
+
+@media (max-width: 768px) {
+  .page-web-seminar #videoModal .modal-content {
+    max-height: calc(100dvh - 40px);
+    overflow: auto;
+  }
+
+  .page-web-seminar .video-player-wrapper.is-paywalled {
+    display: none;
+  }
+
+  .page-web-seminar #videoModal #paywall-gate {
+    position: relative;
+    inset: auto;
+    padding-top: 3rem;
+  }
 }
 
 .negi-related-articles {

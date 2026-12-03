@@ -1245,6 +1245,10 @@ function renderGraphItems(items) {
 
     function isWebSeminarUserLoggedIn(){
       try {
+        if (document.body.dataset.paper === "negi") {
+          return window.TomatoAuth?.currentUser?.()?.paper === "negi";
+        }
+
         if (window.TomatoAuth) {
           if (typeof window.TomatoAuth.currentUser === "function") {
             const u = window.TomatoAuth.currentUser();
@@ -1283,7 +1287,9 @@ function renderGraphItems(items) {
       const gate = els.gate;
       if (!gate) return;
 
-      const paper = (typeof getCurrentPaper === "function" && getCurrentPaper()) || "tomato";
+      const paper = document.body.dataset.paper === "negi"
+        ? "negi"
+        : (typeof getCurrentPaper === "function" && getCurrentPaper()) || "tomato";
       const loginHref = `/static/account/login.html?paper=${encodeURIComponent(paper)}`;
       const registerHref = `/static/account/register.html?paper=${encodeURIComponent(paper)}`;
 
@@ -1339,6 +1345,9 @@ function renderGraphItems(items) {
           els.player.src = "";
           showWebSeminarPaywallGate();
         }
+        if (document.body.dataset.paper === "negi") {
+          els.modal.querySelector(".modal-close")?.focus();
+        }
       };
     }
 
@@ -1346,10 +1355,12 @@ function renderGraphItems(items) {
       window.closeVideoModal = function closeVideoModal(){
         const els = getEls();
         if (!els.modal || !els.player) return;
+        const restoreFocus = document.body.dataset.paper === "negi" && els.modal.classList.contains("active");
         els.modal.classList.remove("active");
         els.player.src = "";
         hideWebSeminarPaywallGate();
         document.body.style.overflow = "";
+        if (restoreFocus) document.querySelector(".seminar-video")?.focus({ preventScroll: true });
       };
     }
 
@@ -4833,6 +4844,9 @@ function ensureArticleImageLightbox() {
   modal.addEventListener('click', function (event) {
     if (event.target === modal) closeArticleImageLightbox();
   });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && modal.classList.contains('is-open')) closeArticleImageLightbox();
+  });
 
   return modal;
 }
@@ -7283,7 +7297,6 @@ function closeImageModal() {
 document.addEventListener('keydown', function(event) {
   if (event.key === 'Escape') {
     closeImageModal();
-    closeArticleImageLightbox();
   }
 });
 
@@ -7885,6 +7898,10 @@ function resetAutoSlide() {
 
     function isWebSeminarUserLoggedIn() {
       try {
+        if (document.body.dataset.paper === "negi") {
+          return window.TomatoAuth?.currentUser?.()?.paper === "negi";
+        }
+
         if (window.TomatoAuth) {
           if (typeof window.TomatoAuth.currentUser === "function") {
             const u = window.TomatoAuth.currentUser();
@@ -7922,7 +7939,9 @@ function resetAutoSlide() {
       const { gate } = getModalEls();
       if (!gate) return;
 
-      const paper = (typeof getCurrentPaper === "function" && getCurrentPaper()) || "tomato";
+      const paper = document.body.dataset.paper === "negi"
+        ? "negi"
+        : (typeof getCurrentPaper === "function" && getCurrentPaper()) || "tomato";
       const loginHref = `/static/account/login.html?paper=${encodeURIComponent(paper)}`;
       const registerHref = `/static/account/register.html?paper=${encodeURIComponent(paper)}`;
 
