@@ -18,10 +18,6 @@ body.page-feature {
   color: var(--muted);
 }
 
-.page-web-seminar .past-seminars-section {
-  padding-top: clamp(2rem, 5vw, 4.75rem);
-}
-
 .page-web-seminar .seminar-video-wrapper {
   display: block;
 }

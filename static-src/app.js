@@ -305,6 +305,15 @@ function isNegiArticleType(post, types) {
     if (window.__JA_SURVEY_EARLY_BOUND__) return;
     window.__JA_SURVEY_EARLY_BOUND__ = true;
 
+    function syncSurveyPageIntro() {
+      const intro = document.getElementById("surveyPageIntro");
+      if (!intro) return;
+
+      const hasQuery = window.location.search !== "";
+      intro.hidden = hasQuery;
+      document.getElementById("surveyPageSubtitle").hidden = !hasQuery;
+    }
+
     const REGION_ORDER = ["北海道", "東北", "関東", "中部", "近畿", "中国", "四国", "九州"];
     const PREF_TO_REGION = {
       "北海道":"北海道",
@@ -661,6 +670,7 @@ function isNegiArticleType(post, types) {
         if (prefectureName) url.searchParams.set("prefecture", prefectureName);
         else url.searchParams.delete("prefecture");
         window.history.replaceState({}, "", url.toString());
+        syncSurveyPageIntro();
       } catch (_e) {}
     }
 
@@ -973,6 +983,7 @@ function renderGraphItems(items) {
     }
 
     async function run() {
+      syncSurveyPageIntro();
       if (window.__JA_SURVEY_RENDERED__) return;
       try {
         const posts = await loadSurveyData();
