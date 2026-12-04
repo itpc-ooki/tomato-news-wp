@@ -14543,10 +14543,12 @@ body.page-register .rg-band img,body.page-register .rg-faq img{display:block;max
 
 /* ---- Left: visual pitch ---- */
 .rg-pitch{min-width:0}
+.rg-pitch__intro{container-type:inline-size}
 .rg-eyebrow{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid #ffd9cf;color:var(--rg-accent-deep);font-weight:700;font-size:14px;padding:6px 14px 6px 8px;border-radius:999px;margin:0 0 18px}
 .rg-eyebrow b{background:var(--rg-grad);color:#fff;border-radius:999px;padding:2px 10px;font-size:13px}
-.rg-h1{font-size:clamp(30px,3.6vw,44px);line-height:1.4;font-weight:800;letter-spacing:-.01em;margin:0 0 14px;text-wrap:balance}
+.rg-h1{font-size:clamp(30px,3.6vw,44px);font-size:min(clamp(30px,3.6vw,44px),6.5cqi);line-height:1.4;font-weight:800;letter-spacing:-.01em;margin:0 0 14px;text-wrap:balance}
 .rg-h1 .hl{background:linear-gradient(transparent 62%,#ffd3c6 62%);padding:0 2px}
+@supports (font-size:1cqi){.rg-h1 .hl{white-space:nowrap}}
 .rg-sub{font-size:17px;color:var(--rg-text-2);margin:0 0 24px;max-width:36em;text-wrap:pretty}
 .rg-badges{list-style:none;margin:0 0 36px;padding:0;display:flex;flex-wrap:wrap;gap:10px}
 .rg-badges li{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--rg-border);border-radius:14px;padding:10px 16px 10px 10px;box-shadow:0 6px 18px rgba(16,24,40,.06)}
@@ -14554,7 +14556,8 @@ body.page-register .rg-band img,body.page-register .rg-faq img{display:block;max
 .rg-badges .ic svg{width:22px;height:22px}
 .rg-badges b{display:block;font-size:17px;line-height:1.3}
 .rg-badges small{display:block;font-size:13px;color:var(--rg-muted);line-height:1.4}
-.rg-campaign-banner{width:100%;height:auto;aspect-ratio:auto 1083 / 345;object-fit:contain;margin:0 0 24px}
+/* The top margin collapses with the 36px margin after the benefits. */
+.rg-campaign-banner{width:100%;height:auto;aspect-ratio:auto 1083 / 345;object-fit:contain;margin:48px 0 36px}
 
 /* Section label */
 .rg-sec{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
@@ -14836,7 +14839,7 @@ body.page-register .rg-band img,body.page-register .rg-faq img{display:block;max
   .rg-heroV__now svg{width:12px;height:12px;flex:none}
   .rg-heroV__now span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .rg-pitch__intro .rg-eyebrow{display:none}
-  .rg-pitch__intro .rg-h1{order:2;font-size:22px;line-height:1.4;letter-spacing:-.01em;margin:0 0 8px}
+  .rg-pitch__intro .rg-h1{order:2;font-size:22px;font-size:min(22px,6.5cqi);line-height:1.4;letter-spacing:-.01em;margin:0 0 8px}
   .rg-pitch__intro .rg-sub{display:none}
   /* 特典：カード3枚 → 仕切り付き1本バーに集約 */
   .rg-pitch__intro .rg-badges{order:4;display:flex;gap:0;margin:0;background:#fff;border:1px solid var(--rg-border);border-radius:12px;box-shadow:0 4px 14px rgba(16,24,40,.06)}
@@ -14845,7 +14848,7 @@ body.page-register .rg-band img,body.page-register .rg-faq img{display:block;max
   .rg-pitch__intro .rg-badges .ic{display:none}
   .rg-pitch__intro .rg-badges b{font-size:15.5px;color:var(--rg-accent-deep);line-height:1.3}
   .rg-pitch__intro .rg-badges small{font-size:11px;color:var(--rg-muted);line-height:1.35}
-  .rg-campaign-banner{order:5;margin:12px 0 0}
+  .rg-campaign-banner{order:5;margin:24px 0 12px}
   .rg-heroV__cta{display:none}
   .rg-heroV__dots{position:absolute;right:14px;top:120px;z-index:1;display:flex;gap:5px;margin:0}
   .rg-heroV__dots i{width:6px;height:6px;border-radius:999px;background:rgba(255,255,255,.55);box-shadow:0 0 4px rgba(0,0,0,.35);transition:width .25s,background .25s}
