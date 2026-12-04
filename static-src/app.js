@@ -8437,7 +8437,7 @@ function resetAutoSlide() {
 })();
 
 /* =====================================================================
- * Ichigo pest-control: expert articles
+ * Pest-control expert articles
  * - Resolve article types by exported name/slug, never by term ID.
  * ===================================================================== */
 (function () {
@@ -8454,7 +8454,7 @@ function resetAutoSlide() {
     return value ? [String(value)] : [];
   }
 
-  function isPestInformation(post) {
+  function isPestInformation(post, paper) {
     const names = values(post && post.article_types);
     names.push(String((post && post.article_type) || ""));
     const slugs = values(post && post.article_type_slugs);
@@ -8462,7 +8462,7 @@ function resetAutoSlide() {
     return names.some(function (name) {
       return name.trim() === "病害虫情報";
     }) || slugs.some(function (slug) {
-      return slug.trim() === "ichigo-pest-information";
+      return slug.trim() === paper + "-pest-information";
     });
   }
 
@@ -8528,16 +8528,17 @@ function resetAutoSlide() {
     return card;
   }
 
-  async function renderIchigoPestArticles() {
+  async function renderPestArticles() {
     const root = document.getElementById("pest-expert-articles");
     if (!root) return;
+    const paper = root.dataset.pestPaper || "ichigo";
 
     try {
-      const response = await fetch("/static/ichigo/posts.json", { cache: "no-store" });
+      const response = await fetch("/static/" + encodeURIComponent(paper) + "/posts.json", { cache: "no-store" });
       if (!response.ok) throw new Error("HTTP " + response.status);
       const payload = await response.json();
       const posts = (Array.isArray(payload) ? payload : [])
-        .filter(isPestInformation)
+        .filter(function (post) { return isPestInformation(post, paper); })
         .sort(function (a, b) { return timestamp(b) - timestamp(a); });
 
       root.innerHTML = "";
@@ -8553,7 +8554,7 @@ function resetAutoSlide() {
         root.appendChild(createCard(post, index));
       });
     } catch (error) {
-      console.error("[Ichigo pest articles] load failed:", error);
+      console.error("[Pest articles] Load failed for " + paper + ":", error);
       root.innerHTML = "";
       const failed = document.createElement("p");
       failed.className = "section-description";
@@ -8563,9 +8564,9 @@ function resetAutoSlide() {
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", renderIchigoPestArticles);
+    document.addEventListener("DOMContentLoaded", renderPestArticles);
   } else {
-    renderIchigoPestArticles();
+    renderPestArticles();
   }
 })();
 
