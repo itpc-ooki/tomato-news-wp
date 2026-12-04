@@ -1637,7 +1637,9 @@
     if (paper === 'negi') document.body.dataset.paper = 'negi';
     const paperLabel = { tomato: 'トマト新聞', ichigo: 'イチゴ新聞', negi: 'ネギ新聞' }[paper];
     const loginSubtitle = document.querySelector('[data-login-panel="login"] .login-subtitle');
-    if (paperLabel && loginSubtitle) loginSubtitle.textContent = paperLabel + 'デジタル版にログイン';
+    if (paperLabel && loginSubtitle) {
+      loginSubtitle.textContent = paperLabel + (paper === 'negi' ? 'にログイン' : 'デジタル版にログイン');
+    }
     if (paperLabel) document.title = 'ログイン｜' + paperLabel;
 
     const form = document.getElementById('loginForm');
