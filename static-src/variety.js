@@ -213,6 +213,8 @@
     const intro = getExpertIntroForSeason(currentSeason);
     const body = typeof intro.text === "string" ? intro.text.trim() : "";
     el.expertIntro.innerHTML = body !== "" ? textToParagraphsHtml(body) : "";
+    const section = el.expertIntro.closest("[data-variety-hide-when-empty]");
+    if (section) section.hidden = body === "";
   }
 
   function getPointCardsForSeason(seasonValue) {
@@ -261,6 +263,8 @@
       grid.dataset.visibleCards = String(visibleCount);
       grid.classList.toggle('points-grid-two-columns', visibleCount === 2);
       grid.classList.toggle('points-grid-one-column', visibleCount === 1);
+      const section = grid.closest("[data-variety-hide-when-empty]");
+      if (section) section.hidden = visibleCount === 0;
     }
   }
 

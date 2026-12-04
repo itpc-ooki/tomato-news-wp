@@ -14,19 +14,45 @@
 
   <main class="article-container">
     <div class="article-header">
-      <div class="article-category">品種情報・特集</div>
+      <div class="article-category">ネギ品種名鑑</div>
       <h1 class="article-title">ネギの品種情報</h1>
       <p class="article-subtitle">ネギの品種や特性をご紹介します。</p>
       <div class="selector-container variety-season-selector">
         <div class="selector-group">
           <span class="selector-label">作型</span>
           <div class="selector-buttons" id="seasonSelector" role="tablist" aria-label="SEASON">
-            <button class="selector-btn" type="button" data-season="winter-spring" aria-pressed="false">冬春</button>
-            <button class="selector-btn active" type="button" data-season="summer-autumn" aria-pressed="true">夏秋</button>
+            <button class="selector-btn active" type="button" data-season="summer-autumn" aria-pressed="true">春夏</button>
+            <button class="selector-btn" type="button" data-season="winter-spring" aria-pressed="false">秋冬</button>
           </div>
         </div>
       </div>
     </div>
+
+    <section class="expert-section" aria-label="専門家コメント" data-variety-hide-when-empty hidden>
+      <div class="expert-intro"></div>
+    </section>
+
+    <section class="content-section" aria-labelledby="variety-points-heading" data-variety-hide-when-empty hidden>
+      <h2 class="section-title" id="variety-points-heading">品種選びのポイント</h2>
+      <div class="points-grid">
+        <div class="point-card" hidden>
+          <h3 class="point-title"></h3>
+          <div class="point-text"></div>
+        </div>
+        <div class="point-card" hidden>
+          <h3 class="point-title"></h3>
+          <div class="point-text"></div>
+        </div>
+        <div class="point-card" hidden>
+          <h3 class="point-title"></h3>
+          <div class="point-text"></div>
+        </div>
+        <div class="point-card" hidden>
+          <h3 class="point-title"></h3>
+          <div class="point-text"></div>
+        </div>
+      </div>
+    </section>
 
     <!-- Search & Filter -->
     <section class="search-section" aria-label="検索フィルター">
@@ -109,6 +135,6 @@
   <script src="./app.js"></script>
 
   <!-- Variety page logic -->
-  <script src="./variety.js"></script>
+  <script src="../variety.js"></script>
 </body>
 </html>
