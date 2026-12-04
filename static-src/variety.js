@@ -28,8 +28,8 @@
   const DATA_URL = `/static/${paper}/varieties.json`;
   const DEFAULT_SEASON = "summer-autumn";
   const SEASON_LABELS = {
-    "winter-spring": "冬春",
-    "summer-autumn": "夏秋",
+    "winter-spring": paper === "negi" ? "秋冬" : "冬春",
+    "summer-autumn": paper === "negi" ? "春夏" : "夏秋",
   };
 
   const TAB_KEYS = ["all", "large", "midi", "mini", "rootstock"];
@@ -112,6 +112,10 @@
     if (raw === "夏秋") return "summer-autumn";
 
     const s = normalize(raw).replace(/[_\s]+/g, "-");
+    if (paper === "negi") {
+      if (s === "秋冬" || s === "autumn-winter") return "winter-spring";
+      if (s === "春夏" || s === "spring-summer") return "summer-autumn";
+    }
     if (s === "winter" || s === "winterspring") return "winter-spring";
     if (s === "summer" || s === "summerautumn") return "summer-autumn";
     if (s === "winter-spring") return "winter-spring";
@@ -142,6 +146,10 @@
   function syncSeasonButtons() {
     el.seasonButtons.forEach((btn) => {
       const btnSeason = normalizeSeasonValue(btn.dataset.season || "");
+      const label = btn.textContent.trim();
+      if (paper === "negi" && (label === "冬春" || label === "夏秋")) {
+        btn.textContent = getSeasonLabel(btnSeason);
+      }
       const active = btnSeason === currentSeason;
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-pressed", active ? "true" : "false");

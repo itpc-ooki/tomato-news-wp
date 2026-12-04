@@ -813,7 +813,7 @@ private static function sync_uploads_assets(): void {
 
       if (!empty($existing_items)) {
         $items = $existing_items;
-      } else {
+      } elseif ($paper !== 'negi') {
         return;
       }
     }
