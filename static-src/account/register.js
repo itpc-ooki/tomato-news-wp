@@ -72,6 +72,26 @@
     return 'tomato';
   })();
   form.elements.paper.value = detectedPaper;
+  const campaign = $('#rg-registration-campaign');
+  if (campaign && (detectedPaper === 'tomato' || detectedPaper === 'ichigo')) {
+    const expiresAt = Date.parse(campaign.dataset.expiresAt);
+    if (Date.now() < expiresAt) {
+      const banner = campaign.content.firstElementChild;
+      campaign.replaceWith(campaign.content);
+
+      function expireCampaign() {
+        const remaining = expiresAt - Date.now();
+        if (remaining <= 0) {
+          banner.remove();
+        } else {
+          // The campaign can last longer than the browser's maximum timeout.
+          window.setTimeout(expireCampaign, Math.min(remaining, 2_147_483_647));
+        }
+      }
+      expireCampaign();
+    }
+  }
+
   ['utm_source','utm_medium','utm_campaign','utm_content'].forEach(k => {
     if (qs.get(k) && form.elements[k]) form.elements[k].value = qs.get(k);
   });
