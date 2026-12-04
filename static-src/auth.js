@@ -4,8 +4,11 @@
  * - Registration is submitted to WordPress REST API when available
  */
 (function(global){
-  const AUTH_TOKEN_KEY = 'tomato_member_auth_token_v1';
-  const CURRENT_USER_KEY = 'tomato_member_current_user_v1';
+  // Negi uses separate keys so local previews on a shared origin can keep
+  // their Negi and existing Tomato/Ichigo sessions at the same time.
+  const negiSession = getSessionPaper() === 'negi';
+  const AUTH_TOKEN_KEY = negiSession ? 'negi_member_auth_token_v1' : 'tomato_member_auth_token_v1';
+  const CURRENT_USER_KEY = negiSession ? 'negi_member_current_user_v1' : 'tomato_member_current_user_v1';
 
 
   function detectGaEnvironment(){
@@ -164,7 +167,7 @@
 
   function logout(){
     const token = getAuthToken();
-    if (!getSessionSitePaper() || !token) {
+    if (!getSessionPaper() || !token) {
       clearAuthSession();
       return Promise.resolve(true);
     }
@@ -347,7 +350,7 @@
   }
 
   function getRegisterApiCandidates(){
-    if (getSessionSitePaper()) return ['/wp-json/tomato-members/v1/register'];
+    if (getSessionPaper()) return ['/wp-json/tomato-members/v1/register'];
     const seen = new Set();
     const urls = [];
 
@@ -420,12 +423,27 @@
 
   function getSessionSitePaper(){
     const host = String(window.location.hostname || '').toLowerCase();
-    const match = host.match(/^(?:stg-)?(tomato|ichigo)\.agrinews\.jp$/);
+    const match = host.match(/^(?:stg-)?(tomato|ichigo|negi)\.agrinews\.jp$/);
     return match ? match[1] : '';
   }
 
+  function getSessionPaper(){
+    const hostedPaper = getSessionSitePaper();
+    if (hostedPaper) return hostedPaper;
+
+    const local = /^(?:localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+    if (!local) return '';
+    if (location.pathname.startsWith('/static/negi/')) return 'negi';
+
+    if (location.pathname.startsWith('/static/account/')) {
+      const params = new URLSearchParams(location.search);
+      if ((params.get('paper') || params.get('p')) === 'negi') return 'negi';
+    }
+    return '';
+  }
+
   function sessionUserMatchesSite(user){
-    const paper = getSessionSitePaper();
+    const paper = getSessionPaper();
     return !paper || String(user && user.paper || '').trim().toLowerCase() === paper;
   }
 
@@ -435,7 +453,7 @@
     const suffix = String(endpointPath || '').trim().replace(/^\/+/, '');
     if (!suffix) return urls;
 
-    if (getSessionSitePaper() &&
+    if (getSessionPaper() &&
         /^tomato-members\/v1\/(?:login|me|profile|logout|password-reset\/(?:request|confirm))$/.test(suffix)) {
       return ['/wp-json/' + suffix];
     }
@@ -712,9 +730,8 @@
     const opts = options || {};
     const sessionToken = opts.sessionToken;
     const memberId = sessionToken ? Number(getCachedCurrentUser()?.id) : 0;
-    const requestPayload = Number.isSafeInteger(memberId) && memberId > 0
-      ? Object.assign({}, payload, { member_id: memberId })
-      : payload;
+    const requestPayload = negiSession ? { ...payload, paper: 'negi' } : { ...payload };
+    if (Number.isSafeInteger(memberId) && memberId > 0) requestPayload.member_id = memberId;
     const allowFormFallback = !!opts.allowFormFallback;
     const timeoutMs = Number(opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 4500;
     const candidates = getMemberApiCandidates(endpointPath);
@@ -784,7 +801,7 @@
       }
     }
 
-    if (!getSessionSitePaper() && allowFormFallback && isStaticFrontendRequestContext() && sawCloudFront403) {
+    if (!getSessionPaper() && allowFormFallback && isStaticFrontendRequestContext() && sawCloudFront403) {
       const formCandidates = buildFormPostCandidatesForEndpoint(endpointPath);
       let lastErr = null;
       for (let i = 0; i < formCandidates.length; i++) {
@@ -879,7 +896,7 @@
 
 
   function detectActivePaper(){
-    const sitePaper = getSessionSitePaper();
+    const sitePaper = getSessionPaper();
     if (sitePaper) return sitePaper;
 
     try{
@@ -1028,7 +1045,7 @@
     }
 
     if (!apiData || apiData.success !== true) {
-      if (!getSessionSitePaper() && isStaticFrontendRequestContext() && sawCloudFront403) {
+      if (!getSessionPaper() && isStaticFrontendRequestContext() && sawCloudFront403) {
         try{
           apiData = await submitRegistrationViaFormFallback(payload);
         }catch(formErr){
@@ -1062,6 +1079,9 @@
       updated_at: String(returnedUser.updated_at || nowIso())
     };
 
+    if (negiSession && (!apiData.token || !sessionUserMatchesSite(returnedUser))) {
+      throw new Error('ネギ新聞のログイン状態を確認できませんでした。');
+    }
     setAuthSession(apiData && apiData.token ? apiData.token : '', user);
     return user;
   }
@@ -1160,7 +1180,7 @@
       noCandidateMessage: '会員情報取得APIの送信先が見つかりません。',
       sessionToken: token
     });
-    if (getSessionSitePaper() && getAuthToken() !== token) return null;
+    if (getSessionPaper() && getAuthToken() !== token) return null;
     if (!result || !result.success || !result.user || !sessionUserMatchesSite(result.user)) {
       clearAuthSession();
       return null;
@@ -1289,7 +1309,7 @@
       throw new Error('保存に失敗しました。');
     }
 
-    if (getSessionSitePaper() && getAuthToken() !== token) {
+    if (getSessionPaper() && getAuthToken() !== token) {
       throw new Error('ログイン状態が変更されました。');
     }
 
@@ -1306,7 +1326,7 @@
   global.TomatoAuth = {
     login,
     logout,
-    sessionSitePaper: getSessionSitePaper,
+    sessionSitePaper: getSessionPaper,
     currentUser,
     refreshCurrentUser,
     requireLogin,
@@ -1337,7 +1357,7 @@
 // ===============================
 (function(){
   try{
-    const allowed = ['tomato','leek','ichigo'];
+    const allowed = ['tomato','negi','ichigo'];
     let paper = '';
 
     // 1) Query param (login/register links should pass ?paper=)
@@ -1406,24 +1426,26 @@
   }
 
   function applyHeaderAuth(){
-    const btn = document.getElementById('loginLogoutBtn');
+    const paper = detectPaper();
+    const buttons = [document.getElementById('loginLogoutBtn')];
+    if (paper === 'negi') buttons.push(document.getElementById('mobileLoginBtn'));
     const registerBtn = document.getElementById('registerBtn');
     const mobileRegisterBtn = document.getElementById('mobileRegisterBtn');
     const mypageBtn = document.getElementById('mypageBtn');
     const mobileMypageBtn = document.getElementById('mobileMypageBtn');
     const heroRegisterBtn = document.getElementById('heroRegisterBtn');
     const detailRegisterBtn = document.querySelector('.cta-section .btn.accent:not(#heroRegisterBtn), .cta-section a.btn.accent:not(#heroRegisterBtn), .cta-section button.btn.accent:not(#heroRegisterBtn)');
-    const hasAuthTargets = !!(btn || registerBtn || mobileRegisterBtn || mypageBtn || mobileMypageBtn || heroRegisterBtn || detailRegisterBtn);
+    const hasAuthTargets = !!(buttons.some(Boolean) || registerBtn || mobileRegisterBtn || mypageBtn || mobileMypageBtn || heroRegisterBtn || detailRegisterBtn);
     if (!hasAuthTargets) return false;
 
     const user = (window.TomatoAuth && TomatoAuth.currentUser) ? TomatoAuth.currentUser() : null;
-    const paper = detectPaper();
     const root = staticRoot();
 
-    if (btn){
+    for (const btn of buttons){
+      if (!btn) continue;
       if (user){
         if (btn.textContent !== 'ログアウト') btn.textContent = 'ログアウト';
-        btn.href = 'javascript:void(0)';
+        btn.href = paper === 'negi' ? '#' : 'javascript:void(0)';
         btn.onclick = function(){
           const logoutPaper = TomatoAuth.sessionSitePaper() || paper;
           TomatoAuth.logout().then(function(loggedOut){
@@ -1475,10 +1497,9 @@
     startPolling();
   }
 
-  // When components.js injects header, it dispatches this event
-  window.addEventListener('headerLoaded', function(){
-    applyHeaderAuth();
-  });
+  // Component injection and session recovery can finish in either order.
+  window.addEventListener('headerLoaded', applyHeaderAuth);
+  if (detectPaper() === 'negi') window.addEventListener('authChanged', applyHeaderAuth);
 })();
 
 
@@ -1490,7 +1511,7 @@
   const isLoginPage = /\/account\/login\.html$/i.test(path) || /\/static\/account\/login\.html$/i.test(path);
   if (!isLoginPage) return;
 
-  const allowed = ['tomato','leek','ichigo'];
+  const allowed = ['tomato','negi','ichigo'];
 
   function detectPaper(){
     const sitePaper = window.TomatoAuth?.sessionSitePaper?.();
@@ -1613,9 +1634,12 @@
     const paper = detectPaper();
     try{ localStorage.setItem('tomato_active_paper_v1', paper); }catch(_e){}
 
-    const paperLabel = { tomato: 'トマト新聞', ichigo: 'イチゴ新聞' }[paper];
+    if (paper === 'negi') document.body.dataset.paper = 'negi';
+    const paperLabel = { tomato: 'トマト新聞', ichigo: 'イチゴ新聞', negi: 'ネギ新聞' }[paper];
     const loginSubtitle = document.querySelector('[data-login-panel="login"] .login-subtitle');
-    if (paperLabel && loginSubtitle) loginSubtitle.textContent = paperLabel + 'デジタル版にログイン';
+    if (paperLabel && loginSubtitle) {
+      loginSubtitle.textContent = paperLabel + (paper === 'negi' ? 'にログイン' : 'デジタル版にログイン');
+    }
     if (paperLabel) document.title = 'ログイン｜' + paperLabel;
 
     const form = document.getElementById('loginForm');
@@ -1713,7 +1737,7 @@
 (function(){
   if (window.__detectPaper && window.__paperTop) return;
 
-  var allowed = ['tomato','leek','ichigo'];
+  var allowed = ['tomato','negi','ichigo'];
   window.__tomatoAllowedPapers = allowed;
 
   function staticRoot(){
@@ -1968,6 +1992,8 @@ var currentStep = 1;
 
         // フォームの初期化
         document.addEventListener('DOMContentLoaded', function() {
+            const legacyForm = document.getElementById('registrationForm');
+            if (!legacyForm) return;
             // paper-aware TOP links
             document.querySelectorAll('[data-paper-top-link="1"]').forEach(function(a){ a.href = window.__paperTop(); });
 
@@ -2070,7 +2096,7 @@ var currentStep = 1;
             });
 
             // フォーム送信処理
-            document.getElementById('registrationForm').addEventListener('submit', function(e) {
+            legacyForm.addEventListener('submit', function(e) {
                 e.preventDefault();
                 submitForm();
             });

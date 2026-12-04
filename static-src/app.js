@@ -1,3 +1,24 @@
+async function getNegiArticleTypesForPage(page = window.location.pathname.split('/').pop()) {
+  try {
+    const response = await fetch('/static/negi/menu.json');
+    if (!response.ok) return [];
+
+    const menu = await response.json();
+    return (Array.isArray(menu) ? menu : [])
+      .filter((item) => item && item.url === './' + page)
+      .map((item) => item.label);
+  } catch (_error) {
+    return [];
+  }
+}
+
+function isNegiArticleType(post, types) {
+  const articleTypes = Array.isArray(post.article_types) && post.article_types.length
+    ? post.article_types
+    : [post.article_type];
+  return articleTypes.some((type) => types.includes(String(type || '').trim()));
+}
+
 /* =====================================================================
  * WEBセミナー: Livestream admin JSON bootstrap
  * - Kept in app.js so web-seminar.html has no inline script changes.
@@ -182,7 +203,7 @@
 })();
 
 /**
- * Global app.js for all papers (tomato/leek/ichigo/...)
+ * Global app.js for all papers (tomato/negi/ichigo/...)
  *
  * Expected generated files:
  *  - /static/{paper}/posts.json         (list)
@@ -283,6 +304,15 @@
     if (!document.body || !document.body.classList.contains("page-survey")) return;
     if (window.__JA_SURVEY_EARLY_BOUND__) return;
     window.__JA_SURVEY_EARLY_BOUND__ = true;
+
+    function syncSurveyPageIntro() {
+      const intro = document.getElementById("surveyPageIntro");
+      if (!intro) return;
+
+      const hasQuery = window.location.search !== "";
+      intro.hidden = hasQuery;
+      document.getElementById("surveyPageSubtitle").hidden = !hasQuery;
+    }
 
     const REGION_ORDER = ["北海道", "東北", "関東", "中部", "近畿", "中国", "四国", "九州"];
     const PREF_TO_REGION = {
@@ -640,6 +670,7 @@
         if (prefectureName) url.searchParams.set("prefecture", prefectureName);
         else url.searchParams.delete("prefecture");
         window.history.replaceState({}, "", url.toString());
+        syncSurveyPageIntro();
       } catch (_e) {}
     }
 
@@ -655,6 +686,9 @@
 
 
     async function loadSurveyTopData() {
+      if (document.body.hasAttribute("data-survey-clean-url") && window.__tnLoadSurveyTopJsonForYearSelector) {
+        return window.__tnLoadSurveyTopJsonForYearSelector();
+      }
       const paper = getPaperLocal();
       const candidates = [
         `/static/${encodeURIComponent(paper)}/survey-top.json`,
@@ -949,16 +983,19 @@ function renderGraphItems(items) {
     }
 
     async function run() {
+      syncSurveyPageIntro();
       if (window.__JA_SURVEY_RENDERED__) return;
       try {
         const posts = await loadSurveyData();
-        const filteredPosts = filterSurveyPostsByCurrentState(posts);
-        const prefectureMap = buildPrefectureIndex(filteredPosts);
         const select = document.getElementById("prefectureSelect");
         const searchBtn = document.getElementById("surveySearchButton");
 
         try {
           const surveyTopData = await loadSurveyTopData();
+          if (document.body.hasAttribute("data-survey-clean-url") && !getRequestedSurveyKey().year) {
+            const defaultYear = window.__tnGetSurveyYearOptions?.(surveyTopData)[0];
+            if (defaultYear) document.body.dataset.surveyYear = defaultYear.value;
+          }
           const entry = pickSurveyTopEntry(surveyTopData);
           if (entry) {
             applySurveyTopEntry(entry);
@@ -971,6 +1008,7 @@ function renderGraphItems(items) {
           }
         }
 
+        const prefectureMap = buildPrefectureIndex(filterSurveyPostsByCurrentState(posts));
         if (!prefectureMap.size) {
           const empty = document.getElementById("associationEmptyMessage");
           const section = document.getElementById("associationSection");
@@ -1218,6 +1256,10 @@ function renderGraphItems(items) {
 
     function isWebSeminarUserLoggedIn(){
       try {
+        if (document.body.dataset.paper === "negi") {
+          return window.TomatoAuth?.currentUser?.()?.paper === "negi";
+        }
+
         if (window.TomatoAuth) {
           if (typeof window.TomatoAuth.currentUser === "function") {
             const u = window.TomatoAuth.currentUser();
@@ -1256,7 +1298,9 @@ function renderGraphItems(items) {
       const gate = els.gate;
       if (!gate) return;
 
-      const paper = (typeof getCurrentPaper === "function" && getCurrentPaper()) || "tomato";
+      const paper = document.body.dataset.paper === "negi"
+        ? "negi"
+        : (typeof getCurrentPaper === "function" && getCurrentPaper()) || "tomato";
       const loginHref = `/static/account/login.html?paper=${encodeURIComponent(paper)}`;
       const registerHref = `/static/account/register.html?paper=${encodeURIComponent(paper)}`;
 
@@ -1312,6 +1356,9 @@ function renderGraphItems(items) {
           els.player.src = "";
           showWebSeminarPaywallGate();
         }
+        if (document.body.dataset.paper === "negi") {
+          els.modal.querySelector(".modal-close")?.focus();
+        }
       };
     }
 
@@ -1319,10 +1366,12 @@ function renderGraphItems(items) {
       window.closeVideoModal = function closeVideoModal(){
         const els = getEls();
         if (!els.modal || !els.player) return;
+        const restoreFocus = document.body.dataset.paper === "negi" && els.modal.classList.contains("active");
         els.modal.classList.remove("active");
         els.player.src = "";
         hideWebSeminarPaywallGate();
         document.body.style.overflow = "";
+        if (restoreFocus) document.querySelector(".seminar-video")?.focus({ preventScroll: true });
       };
     }
 
@@ -1886,7 +1935,8 @@ function renderGraphItems(items) {
   // Load header component
   (async function() {
     try {
-      const response = await fetch('/static/components/header.html', { cache: 'no-store' });
+      const components = getCurrentPaper() === 'negi' ? '/static/negi/components' : '/static/components';
+      const response = await fetch(`${components}/header.html`, { cache: 'no-store' });
       const html = await response.text();
       const headerContainer = document.getElementById('header-container');
       if (headerContainer) {
@@ -2128,6 +2178,10 @@ function renderGraphItems(items) {
         };
       }).filter(Boolean)));
     } catch (menuError) {
+      if (paper === 'negi') {
+        console.warn('[menu] Negi menu.json load failed:', menuError);
+        return [];
+      }
       try {
         var filters = await fetchJson('/static/' + encodeURIComponent(paper) + '/archive-filters.json');
         var articleTypes = Array.isArray(filters && filters.article_types) ? filters.article_types : [];
@@ -2194,7 +2248,8 @@ function renderGraphItems(items) {
 // Load footer component
   (async function() {
     try {
-      const response = await fetch('/static/components/footer.html', { cache: 'no-store' });
+      const components = getCurrentPaper() === 'negi' ? '/static/negi/components' : '/static/components';
+      const response = await fetch(`${components}/footer.html`, { cache: 'no-store' });
       const html = await response.text();
       const footerContainer = document.getElementById('footer-container');
       if (footerContainer) {
@@ -2307,8 +2362,9 @@ function renderGraphItems(items) {
   // =========================================================
   function getCurrentPaper() {
     const fromPath = getPaperFromPath();
-    // If we are on /static/account/... then the "paper" lives in query string
+    // Shared account pages use the site paper or the paper in the query string.
     if (!fromPath || fromPath === "account") {
+      if (window.TomatoAuth?.sessionSitePaper?.() === 'negi') return 'negi';
       const qp = getQueryParam("paper");
       return qp ? String(qp) : null;
     }
@@ -2337,6 +2393,8 @@ function renderGraphItems(items) {
     };
 
     Object.keys(ids).forEach((id) => {
+      // For Negi, auth.js owns these links so a logged-in button stays a logout action.
+      if (paper === 'negi' && (id === 'loginLogoutBtn' || id === 'mobileLoginBtn')) return;
       const el = document.getElementById(id);
       if (!el) return;
       // anchors only (buttons should not exist anymore, but keep it safe)
@@ -2776,7 +2834,8 @@ function shouldSkipHref(href) {
       if (hasFilters) {
         descEl.textContent = buildArchiveSearchSummary(filters, total);
       } else {
-        descEl.textContent = 'トマト新聞の最新記事をカテゴリー別にご覧いただけます。';
+        const paperName = getPaperFromPath() === 'negi' ? 'ネギ新聞' : 'トマト新聞';
+        descEl.textContent = paperName + 'の最新記事をカテゴリー別にご覧いただけます。';
       }
     }
   }
@@ -2821,26 +2880,26 @@ function shouldSkipHref(href) {
     });
   }
 
-  function buildArchiveFilterMasterFromPosts(posts) {
+  function buildArchiveFilterMasterFromPosts(posts, paper) {
     const all = Array.isArray(posts) ? posts : [];
     const postRegions = all.flatMap(function (post) { return getPostRegions(post); });
     return {
       article_types: Array.from(new Set(
-        ARCHIVE_DEFAULT_ARTICLE_TYPES.concat(
+        (paper === 'negi' ? [] : ARCHIVE_DEFAULT_ARTICLE_TYPES).concat(
           all.flatMap(function (post) { return getPostArticleTypes(post); })
         )
       )),
       regions: Array.from(new Set(ARCHIVE_REGION_ORDER.concat(postRegions))),
       variety_categories: Array.from(new Set(
-        ARCHIVE_DEFAULT_VARIETY_CATEGORIES.concat(
+        (paper === 'negi' ? [] : ARCHIVE_DEFAULT_VARIETY_CATEGORIES).concat(
           all.flatMap(function (post) { return getPostVarietyCategories(post); })
         )
       ))
     };
   }
 
-  function normalizeArchiveFilterMaster(data, posts) {
-    const fallback = buildArchiveFilterMasterFromPosts(posts);
+  function normalizeArchiveFilterMaster(data, posts, paper) {
+    const fallback = buildArchiveFilterMasterFromPosts(posts, paper);
     const src = data && typeof data === 'object' ? data : {};
 
     const articleTypes = Array.isArray(src.article_types) && src.article_types.length
@@ -2885,11 +2944,11 @@ function shouldSkipHref(href) {
     for (const url of candidates) {
       try {
         const data = await fetchJson(url);
-        return normalizeArchiveFilterMaster(data, posts);
+        return normalizeArchiveFilterMaster(data, posts, paper);
       } catch (_error) {}
     }
 
-    return buildArchiveFilterMasterFromPosts(posts);
+    return buildArchiveFilterMasterFromPosts(posts, paper);
   }
 
   async function loadArchivePostsForSearch(paper) {
@@ -2943,7 +3002,7 @@ function shouldSkipHref(href) {
       form.querySelector('#archive-category'),
       master.article_types,
       'すべて',
-      ARCHIVE_DEFAULT_ARTICLE_TYPES
+      getPaperFromPath() === 'negi' ? [] : ARCHIVE_DEFAULT_ARTICLE_TYPES
     );
     populateSelectOptions(
       form.querySelector('#archive-region'),
@@ -2955,7 +3014,7 @@ function shouldSkipHref(href) {
       form.querySelector('#archive-variety'),
       master.variety_categories,
       'すべて',
-      ARCHIVE_DEFAULT_VARIETY_CATEGORIES
+      getPaperFromPath() === 'negi' ? [] : ARCHIVE_DEFAULT_VARIETY_CATEGORIES
     );
   }
 
@@ -2971,9 +3030,9 @@ function shouldSkipHref(href) {
 
     bindArchiveSearchScrollButton();
 
-    populateArchiveSearchForm(form, buildArchiveFilterMasterFromPosts([]));
+    populateArchiveSearchForm(form, buildArchiveFilterMasterFromPosts([], paper));
 
-    let master = buildArchiveFilterMasterFromPosts([]);
+    let master = buildArchiveFilterMasterFromPosts([], paper);
     try {
       const posts = await loadArchivePostsForSearch(paper);
       const all = Array.isArray(posts) ? posts : [];
@@ -3402,13 +3461,14 @@ async function renderNewsSection(posts, paper) {
   if (!grid) return;
 
   const all = Array.isArray(posts) ? posts : [];
-  const targetArticleType = String(paper || "").trim() === "ichigo"
+  const paperSlug = String(paper || "").trim();
+  const targetArticleType = paperSlug === "ichigo" || paperSlug === "negi"
     ? "特集・レポート"
     : "PickUp新聞記事";
   const newsPosts = all.filter((p) => {
     if (!p) return false;
-    const primaryType = String((p && p.article_type) || "").trim();
-    const typeList = Array.isArray(p && p.article_types)
+    const primaryType = String(p.article_type || "").trim();
+    const typeList = Array.isArray(p.article_types)
       ? p.article_types.map((t) => String(t || "").trim()).filter(Boolean)
       : [];
     return primaryType === targetArticleType || typeList.includes(targetArticleType);
@@ -3430,8 +3490,12 @@ async function renderNewsSection(posts, paper) {
   const maxNews = Math.max(0, totalSlots - prCount);
   const newsToShow = newsPosts.slice(0, maxNews);
 
+  const negiEmpty = document.getElementById('negi-news-empty');
+  if (negiEmpty) negiEmpty.hidden = newsToShow.length > 0 || prCount > 0;
+
   // If nothing to show, hide whole section
   if (newsToShow.length === 0 && prCount === 0) {
+    if (paper === 'negi') return;
     if (section) section.style.display = "none";
     grid.innerHTML = "";
     return;
@@ -4366,6 +4430,10 @@ function renderSidebarAd(post) {
   // - Else: show teaser (~10%) for non-logged-in users, and show gate UI
   // =========================================================
   function isUserLoggedIn() {
+    const paper = getCurrentPaper();
+    if (paper === 'negi' || window.TomatoAuth?.sessionSitePaper?.() === 'negi') {
+      return paper === 'negi' && window.TomatoAuth?.currentUser?.()?.paper === 'negi';
+    }
     try {
       // If some page exposes a dedicated helper, prefer it.
       // Guard against accidental self-recursion when this function is also assigned globally.
@@ -4786,6 +4854,9 @@ function ensureArticleImageLightbox() {
   }
   modal.addEventListener('click', function (event) {
     if (event.target === modal) closeArticleImageLightbox();
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && modal.classList.contains('is-open')) closeArticleImageLightbox();
   });
 
   return modal;
@@ -5247,15 +5318,22 @@ async function renderDetailRelatedAndTokushu(paper, currentPost) {
   const currentId = currentPost && currentPost.id ? String(currentPost.id) : "";
   const currentType = String((currentPost && currentPost.article_type) || "").trim();
 
-  // おすすめ特集（記事タイプ: トマト特集）3件
+  const featureTypes = paper === 'negi' ? await getNegiArticleTypesForPage('feature.html') : ['トマト特集'];
+  const isFeatured = (post) => paper === 'negi'
+    ? isNegiArticleType(post, featureTypes)
+    : String(post && post.article_type || '').trim() === featureTypes[0];
+
+  // おすすめ特集（3件）
   if (tokushuRoot) {
     const tokushu = all
       .filter((p) => p && String(p.id) !== currentId)
-      .filter((p) => String((p && p.article_type) || "").trim() === "トマト特集")
+      .filter(isFeatured)
       .slice()
       .sort((a, b) => safeTimeValue(b) - safeTimeValue(a))
       .slice(0, 3);
 
+    const featureHeading = document.getElementById("detail-tokushu-title");
+    if (featureHeading) featureHeading.hidden = tokushu.length === 0;
     tokushuRoot.innerHTML = "";
     tokushu.forEach((p) => tokushuRoot.appendChild(buildDetailRelatedCard(p)));
   }
@@ -5265,7 +5343,7 @@ async function renderDetailRelatedAndTokushu(paper, currentPost) {
     const candidates = all
       .filter((p) => p && String(p.id) !== currentId)
       // keep 特集 out of 関連記事 (it's shown in おすすめ特集)
-      .filter((p) => String((p && p.article_type) || "").trim() !== "トマト特集");
+      .filter((p) => !isFeatured(p));
 
     const scored = candidates
       .map((p) => {
@@ -5302,6 +5380,11 @@ async function renderDetailRelatedAndTokushu(paper, currentPost) {
   }
 
   function mapVarietyKeyToCode(varietyKey, paper) {
+    if (paper === 'negi') {
+      const key = String(varietyKey || '').toLowerCase();
+      return ['negi-white', 'negi-green', 'negi-small'].includes(key) ? key : null;
+    }
+
     if (String(paper || '').toLowerCase() === 'ichigo') {
       switch (String(varietyKey || '').toLowerCase()) {
         case 'ichigo':
@@ -6757,9 +6840,12 @@ async function loadAndRenderPlacementsJson(paper) {
       const url = `/static/${paper}/posts.json`;
       const posts = await fetchJson(url);
       latestTopPostsForHighlight = Array.isArray(posts) ? posts.slice() : [];
+      if (paper === 'negi' && latestTopPostsForHighlight.length > 0) {
+        document.getElementById('highlight')?.classList.add('has-negi-articles');
+      }
       renderTopVtiles(posts);
       renderTopLaneTiles(posts); // ✅ add: fill .sp-lanes tiles too
-      // ✅ Added: fill "トマトNEWS" cards (#news) from posts.json (article_type)
+      // Fill the homepage news cards from posts.json by article type.
       await renderNewsSection(posts, paper);
 
       // ✅ Added: fill market UI from market.json (PC + SP)
@@ -7222,7 +7308,6 @@ function closeImageModal() {
 document.addEventListener('keydown', function(event) {
   if (event.key === 'Escape') {
     closeImageModal();
-    closeArticleImageLightbox();
   }
 });
 
@@ -7824,6 +7909,10 @@ function resetAutoSlide() {
 
     function isWebSeminarUserLoggedIn() {
       try {
+        if (document.body.dataset.paper === "negi") {
+          return window.TomatoAuth?.currentUser?.()?.paper === "negi";
+        }
+
         if (window.TomatoAuth) {
           if (typeof window.TomatoAuth.currentUser === "function") {
             const u = window.TomatoAuth.currentUser();
@@ -7861,7 +7950,9 @@ function resetAutoSlide() {
       const { gate } = getModalEls();
       if (!gate) return;
 
-      const paper = (typeof getCurrentPaper === "function" && getCurrentPaper()) || "tomato";
+      const paper = document.body.dataset.paper === "negi"
+        ? "negi"
+        : (typeof getCurrentPaper === "function" && getCurrentPaper()) || "tomato";
       const loginHref = `/static/account/login.html?paper=${encodeURIComponent(paper)}`;
       const registerHref = `/static/account/register.html?paper=${encodeURIComponent(paper)}`;
 
@@ -8346,7 +8437,7 @@ function resetAutoSlide() {
 })();
 
 /* =====================================================================
- * Ichigo pest-control: expert articles
+ * Pest-control expert articles
  * - Resolve article types by exported name/slug, never by term ID.
  * ===================================================================== */
 (function () {
@@ -8363,7 +8454,7 @@ function resetAutoSlide() {
     return value ? [String(value)] : [];
   }
 
-  function isPestInformation(post) {
+  function isPestInformation(post, paper) {
     const names = values(post && post.article_types);
     names.push(String((post && post.article_type) || ""));
     const slugs = values(post && post.article_type_slugs);
@@ -8371,7 +8462,7 @@ function resetAutoSlide() {
     return names.some(function (name) {
       return name.trim() === "病害虫情報";
     }) || slugs.some(function (slug) {
-      return slug.trim() === "ichigo-pest-information";
+      return slug.trim() === paper + "-pest-information";
     });
   }
 
@@ -8437,16 +8528,17 @@ function resetAutoSlide() {
     return card;
   }
 
-  async function renderIchigoPestArticles() {
+  async function renderPestArticles() {
     const root = document.getElementById("pest-expert-articles");
     if (!root) return;
+    const paper = root.dataset.pestPaper || "ichigo";
 
     try {
-      const response = await fetch("/static/ichigo/posts.json", { cache: "no-store" });
+      const response = await fetch("/static/" + encodeURIComponent(paper) + "/posts.json", { cache: "no-store" });
       if (!response.ok) throw new Error("HTTP " + response.status);
       const payload = await response.json();
       const posts = (Array.isArray(payload) ? payload : [])
-        .filter(isPestInformation)
+        .filter(function (post) { return isPestInformation(post, paper); })
         .sort(function (a, b) { return timestamp(b) - timestamp(a); });
 
       root.innerHTML = "";
@@ -8462,7 +8554,7 @@ function resetAutoSlide() {
         root.appendChild(createCard(post, index));
       });
     } catch (error) {
-      console.error("[Ichigo pest articles] load failed:", error);
+      console.error("[Pest articles] Load failed for " + paper + ":", error);
       root.innerHTML = "";
       const failed = document.createElement("p");
       failed.className = "section-description";
@@ -8472,9 +8564,9 @@ function resetAutoSlide() {
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", renderIchigoPestArticles);
+    document.addEventListener("DOMContentLoaded", renderPestArticles);
   } else {
-    renderIchigoPestArticles();
+    renderPestArticles();
   }
 })();
 
@@ -8660,7 +8752,7 @@ if (typeof window.switchPestTab !== "function") {
 }
 
 (function () {
-  if (!document.body || !document.body.classList.contains("page-feature")) return;
+  if (!document.querySelector('.page-feature, [data-negi-articles]')) return;
 
   // -------------------------------------------------------------------
   // Feature page local helpers (self-contained)
@@ -8791,7 +8883,7 @@ if (typeof window.switchPestTab !== "function") {
     if (noContent) noContent.style.display = "none";
   }
 
-  function buildArticleCard(post, index) {
+  function buildArticleCard(post, index, articleType = '特集') {
     const a = document.createElement("a");
     a.className = "article-card";
     a.href = post && post.url ? String(post.url) : `detail.html?id=${encodeURIComponent(post && post.id ? post.id : "")}`;
@@ -8820,7 +8912,7 @@ if (typeof window.switchPestTab !== "function") {
     const meta = document.createElement("span");
     meta.className = "article-card-number";
     const count = (typeof index === "number" && isFinite(index)) ? (index + 1) : null;
-    meta.textContent = count ? `${count}面` : "特集";
+    meta.textContent = count ? `${count}面` : articleType;
 
     const h2 = document.createElement("h2");
     h2.className = "article-card-title";
@@ -8866,7 +8958,7 @@ if (typeof window.switchPestTab !== "function") {
     return Number.isFinite(y) ? y : null;
   }
 
-  function renderFeature(posts, thisYear) {
+  function renderFeature(posts, thisYear, negiTypes) {
     const grid = document.getElementById("featureArticlesGrid");
     if (!grid) return;
 
@@ -8880,7 +8972,9 @@ if (typeof window.switchPestTab !== "function") {
     }
 
     const filtered = (Array.isArray(posts) ? posts : [])
-      .filter((p) => p && String(p.article_type || "") === "トマト特集")
+      .filter((p) => p && (negiTypes
+        ? isNegiArticleType(p, negiTypes)
+        : String(p.article_type || "") === "トマト特集"))
       .filter((p) => getPostYear(p) === selectedYear)
       .filter((p) => {
         if (!selectedSeason) return true;
@@ -8897,12 +8991,41 @@ if (typeof window.switchPestTab !== "function") {
     filtered.forEach((post, i) => grid.appendChild(buildArticleCard(post, i)));
   }
 
+  async function renderNegiArticlePage(grid, posts) {
+    const types = await getNegiArticleTypesForPage();
+    const search = document.querySelector('[data-negi-topic-search]');
+    if (search && types.length === 1) {
+      const field = document.createElement('input');
+      field.type = 'hidden';
+      field.name = 'article_type';
+      field.value = types[0];
+      search.appendChild(field);
+    }
+
+    const matchingPosts = (Array.isArray(posts) ? posts : []).filter((post) =>
+      post && isNegiArticleType(post, types)
+    );
+    if (!matchingPosts.length) return;
+
+    grid.replaceChildren(...matchingPosts.map((post) => buildArticleCard(post, null, post.article_type)));
+    const empty = document.querySelector('[data-negi-articles-empty]');
+    if (empty) empty.hidden = true;
+  }
+
   async function initFeaturePage() {
+    const grid = document.querySelector('[data-negi-articles]');
+    if (!grid && !document.getElementById('featureArticlesGrid')) return;
+
     buildDynamicYearButtons();
 
     const paper = (typeof getCurrentPaper === 'function' ? getCurrentPaper() : getCurrentPaperLocal()) || 'tomato';
     const posts = await loadPostsForFeature(paper);
+    if (grid) {
+      await renderNegiArticlePage(grid, posts);
+      return;
+    }
 
+    const negiTypes = paper === 'negi' ? await getNegiArticleTypesForPage() : null;
     const thisYear = new Date().getFullYear();
 
     const yearBtns = document.querySelectorAll("#yearSelector .selector-btn");
@@ -8911,18 +9034,18 @@ if (typeof window.switchPestTab !== "function") {
     yearBtns.forEach((btn) => {
       btn.addEventListener("click", function () {
         setActiveButton("#yearSelector", this);
-        renderFeature(posts, thisYear);
+        renderFeature(posts, thisYear, negiTypes);
       });
     });
 
     seasonBtns.forEach((btn) => {
       btn.addEventListener("click", function () {
         setActiveButton("#seasonSelector", this);
-        renderFeature(posts, thisYear);
+        renderFeature(posts, thisYear, negiTypes);
       });
     });
 
-    renderFeature(posts, thisYear);
+    renderFeature(posts, thisYear, negiTypes);
   }
 
   if (document.readyState === "loading") {
@@ -9768,7 +9891,7 @@ JA Survey Year Selector Helpers
     return getDefaultSurveyYearOptions();
   };
 
-  window.__tnLoadSurveyTopJsonForYearSelector = async function() {
+  async function loadSurveyTopJsonForYearSelector() {
     const getPaper = function() {
       try {
         const path = String(window.location.pathname || "");
@@ -9803,6 +9926,12 @@ JA Survey Year Selector Helpers
     }
     if (lastError) throw lastError;
     return null;
+  }
+
+  let surveyTopRequest;
+  window.__tnLoadSurveyTopJsonForYearSelector = function() {
+    if (!surveyTopRequest) surveyTopRequest = loadSurveyTopJsonForYearSelector();
+    return surveyTopRequest;
   };
 })();
 
@@ -9924,9 +10053,12 @@ JA Survey Year + Season Switching
     if (!availableYears.length) return;
 
     if (!state.year || availableYears.indexOf(state.year) === -1) {
+      const keepCleanUrl = !state.year && document.body.hasAttribute("data-survey-clean-url");
       state.year = availableYears[0];
-      if (document.body) {
-        document.body.setAttribute("data-survey-year", state.year);
+      if (keepCleanUrl) {
+        document.body.dataset.surveyYear = state.year;
+        syncTabs();
+        return;
       }
       navigateWithState();
     }

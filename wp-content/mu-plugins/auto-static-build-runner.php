@@ -209,14 +209,17 @@ self::lock();
 
     $map = [
       'tomato' => 'tomato',
-      'leek' => 'leek',
+      'negi' => 'negi',
+      'leek' => 'negi',
       'ichigo' => 'ichigo',
 
       'トマト' => 'tomato',
       'トマト新聞' => 'tomato',
-      'ねぎ' => 'leek',
-      'ネギ' => 'leek',
-      'リーク' => 'leek',
+      'ねぎ' => 'negi',
+      'ネギ' => 'negi',
+      'ネギ新聞' => 'negi',
+      'ねぎ新聞' => 'negi',
+      'リーク' => 'negi',
       'いちご' => 'ichigo',
       'イチゴ' => 'ichigo',
       '苺' => 'ichigo',
@@ -627,7 +630,7 @@ private static function run_cloudfront_invalidation(array $papers): void {
 
     $dist_id = getenv($specific_env);
 
-    if (!$dist_id) {
+    if (!$dist_id && $paper !== 'negi') {
       // Backward compatibility for the existing Tomato configuration.
       $dist_id = getenv('CLOUDFRONT_DISTRIBUTION_ID');
     }
@@ -640,7 +643,7 @@ private static function run_cloudfront_invalidation(array $papers): void {
       \WP_CLI::warning(
         'Missing env '
         . $specific_env
-        . ' or CLOUDFRONT_DISTRIBUTION_ID'
+        . ($paper === 'negi' ? '' : ' or CLOUDFRONT_DISTRIBUTION_ID')
       );
 
       continue;

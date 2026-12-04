@@ -458,7 +458,7 @@ add_action('admin_notices', function () {
  *   visibility, order, and URL from the newspaper edit screen.
  */
 if (!function_exists('tomato_normalize_global_menu_item_from_term')) {
-  function tomato_normalize_global_menu_item_from_term($term): ?array {
+  function tomato_normalize_global_menu_item_from_term($term, string $paper = ''): ?array {
     if (!($term instanceof WP_Term)) return null;
 
     $name = isset($term->name) ? trim((string) $term->name) : '';
@@ -468,6 +468,10 @@ if (!function_exists('tomato_normalize_global_menu_item_from_term')) {
     $key = $slug !== '' ? $slug : sanitize_title($name);
     $label = $name;
     $url = './list.html?article_type=' . rawurlencode($name);
+
+    if ($paper === 'negi') {
+      return ['key' => $key, 'label' => $label, 'url' => $url];
+    }
 
     switch ($name) {
       case 'トマトNEWS':
@@ -544,7 +548,7 @@ if (!function_exists('tomato_normalize_global_menu_item_from_term')) {
 if (!function_exists('tomato_get_global_menu_default_items')) {
   function tomato_get_global_menu_default_items(string $paper = ''): array {
     $paper = sanitize_title($paper);
-    $items = [
+    $items = $paper === 'negi' ? [] : [
       'featured' => [
         'key' => 'featured',
         'label' => '特集記事',
@@ -561,12 +565,17 @@ if (!function_exists('tomato_get_global_menu_default_items')) {
     if (!is_wp_error($terms) && !empty($terms)) {
       foreach ($terms as $term) {
         if ($paper !== '' && function_exists('tomato_article_type_belongs_to_paper') && !tomato_article_type_belongs_to_paper($term, $paper)) continue;
-        $item = tomato_normalize_global_menu_item_from_term($term);
+        $item = tomato_normalize_global_menu_item_from_term($term, $paper);
         if (!is_array($item)) continue;
 
         $key = isset($item['key']) ? sanitize_title((string) $item['key']) : '';
         $label = isset($item['label']) ? trim((string) $item['label']) : '';
         if ($key === '' || $label === '') continue;
+
+        if ($paper === 'negi') {
+          $items[$key] = $item + ['order' => 999];
+          continue;
+        }
 
         $current = isset($items[$key]) && is_array($items[$key]) ? $items[$key] : [];
         $current_label = isset($current['label']) ? trim((string) $current['label']) : '';
@@ -601,6 +610,7 @@ if (!function_exists('tomato_get_global_menu_default_items')) {
     }
 
     $items = array_values($items);
+    if ($paper === 'negi') return $items;
 
     $preferred_order = [
       'featured',
@@ -839,7 +849,7 @@ add_action('init', function () {
     'supports' => ['title'],
     'has_archive' => false,
     'show_in_rest' => true,
-    // 紙（tomato/leek/ichigo）の区別は既存の「カテゴリー（category）」を流用する
+    // 紙（tomato/negi/ichigo）の区別は既存の「カテゴリー（category）」を流用する
     'taxonomies' => ['category'],
   ]);
 });
@@ -1341,7 +1351,7 @@ add_action('acf/init', function () {
         'label' => '新聞スラッグ',
         'name' => 'newspaper_slug',
         'type' => 'text',
-        'instructions' => '例: tomato / leek / ichigo（英小文字・ハイフン推奨）',
+        'instructions' => '例: tomato / negi / ichigo（英小文字・ハイフン推奨）',
         'required' => 1,
         'wrapper' => ['width' => '50'],
       ],
@@ -2220,7 +2230,7 @@ add_action('acf/init', function () {
         'type' => 'select',
         'choices' => [
           'tomato' => 'tomato',
-          'leek' => 'leek',
+          'negi' => 'negi',
           'ichigo' => 'ichigo',
         ],
         'default_value' => 'tomato',
@@ -2411,6 +2421,14 @@ function tomato_get_variety_points_option_name(): string {
   return 'tomato_variety_points_settings';
 }
 
+function tomato_get_variety_points_season_labels(string $paper): array {
+  if ($paper === 'negi') {
+    return ['summer-autumn' => '春夏', 'winter-spring' => '秋冬'];
+  }
+
+  return ['winter-spring' => '冬春', 'summer-autumn' => '夏秋'];
+}
+
 function tomato_get_available_papers_for_variety_points(): array {
   $papers = [];
 
@@ -2575,11 +2593,14 @@ function tomato_get_registered_variety_points_papers(): array {
 
     $season_labels = [];
     $default_payload = tomato_get_default_variety_points_payload();
-    foreach (['winter-spring' => '冬春', 'summer-autumn' => '夏秋'] as $season_slug => $season_label) {
+    foreach (tomato_get_variety_points_season_labels($paper_slug) as $season_slug => $season_label) {
       $normalized_season = isset($normalized_payload[$season_slug]) && is_array($normalized_payload[$season_slug]) ? $normalized_payload[$season_slug] : [];
       $default_season = isset($default_payload[$season_slug]) && is_array($default_payload[$season_slug]) ? $default_payload[$season_slug] : [];
 
-      if ($normalized_season !== $default_season) {
+      $has_content = $paper_slug === 'negi'
+        ? tomato_variety_points_paper_has_registered_content([$season_slug => $normalized_season])
+        : $normalized_season !== $default_season;
+      if ($has_content) {
         $season_labels[] = $season_label;
       }
     }
@@ -2627,12 +2648,13 @@ function tomato_normalize_variety_points_settings($settings): array {
   foreach ($papers as $paper_slug => $paper_label) {
     $paper_data = isset($settings[$paper_slug]) && is_array($settings[$paper_slug]) ? $settings[$paper_slug] : [];
     $normalized[$paper_slug] = [];
+    $use_tomato_defaults = $paper_slug !== 'negi';
 
-    foreach (['winter-spring', 'summer-autumn'] as $season_slug) {
+    foreach (array_keys(tomato_get_variety_points_season_labels($paper_slug)) as $season_slug) {
       $season_data = isset($paper_data[$season_slug]) && is_array($paper_data[$season_slug]) ? $paper_data[$season_slug] : [];
       $normalized[$paper_slug][$season_slug] = [];
 
-      $default_heading = $heading_defaults[$season_slug] ?? ['title' => '', 'subtitle' => ''];
+      $default_heading = $use_tomato_defaults ? $heading_defaults[$season_slug] : ['title' => '', 'subtitle' => ''];
       $heading = isset($season_data['_heading']) && is_array($season_data['_heading']) ? $season_data['_heading'] : [];
       $heading_title = isset($heading['title']) ? (string) $heading['title'] : (string) ($default_heading['title'] ?? '');
       $heading_subtitle = isset($heading['subtitle']) ? (string) $heading['subtitle'] : (string) ($default_heading['subtitle'] ?? '');
@@ -2647,7 +2669,7 @@ function tomato_normalize_variety_points_settings($settings): array {
         'subtitle' => $heading_subtitle,
       ];
 
-      $default_expert_intro = $expert_intro_defaults[$season_slug] ?? ['text' => ''];
+      $default_expert_intro = $use_tomato_defaults ? $expert_intro_defaults[$season_slug] : ['text' => ''];
       $expert_intro = isset($season_data['_expert_intro']) && is_array($season_data['_expert_intro']) ? $season_data['_expert_intro'] : [];
       $expert_intro_text = isset($expert_intro['text']) ? sanitize_textarea_field((string) $expert_intro['text']) : (string) ($default_expert_intro['text'] ?? '');
       if ($expert_intro_text === '') {
@@ -2659,7 +2681,7 @@ function tomato_normalize_variety_points_settings($settings): array {
 
       foreach ([1, 2, 3, 4] as $index) {
         $card = isset($season_data[$index]) && is_array($season_data[$index]) ? $season_data[$index] : [];
-        $default_card = $defaults[$season_slug][$index] ?? ['title' => '', 'text' => ''];
+        $default_card = $use_tomato_defaults ? $defaults[$season_slug][$index] : ['title' => '', 'text' => ''];
 
         $title = isset($card['title']) ? sanitize_text_field((string) $card['title']) : (string) $default_card['title'];
         $text  = isset($card['text']) ? sanitize_textarea_field((string) $card['text']) : (string) $default_card['text'];
@@ -2797,10 +2819,7 @@ function tomato_render_variety_points_settings_page(): void {
   }
 
   $paper_settings = tomato_get_variety_points_for_paper($selected_paper);
-  $season_labels = [
-    'winter-spring' => '冬春',
-    'summer-autumn' => '夏秋',
-  ];
+  $season_labels = tomato_get_variety_points_season_labels($selected_paper);
 
   echo '<hr class="wp-header-end">';
   echo '<p><a href="' . esc_url($base_url) . '">&larr; 一覧へ戻る</a></p>';

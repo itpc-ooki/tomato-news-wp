@@ -19,7 +19,7 @@ wp-content/themes/twenty*
 static/
 
 # Ignore varieties JSON files
-static-src/leek/varieties.json
+static-src/negi/varieties.json
 static-src/tomato/varieties.json
 static-src/ichigo/varieties.json
 

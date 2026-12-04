@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>病虫害情報｜ネギ新聞</title>
+  <link rel="stylesheet" href="../style.css" />
+  <link rel="stylesheet" href="./negi.css">
+</head>
+<body class="page-pest-control">
+
+<div id="header-container"></div>
+
+  <!-- Keyword slider injected (always visible under header) -->
+  <!-- <div id="kwbar-container"></div> -->
+
+<main class="main-wrapper">
+  <div class="article-container">
+    <div class="article-header">
+      <span class="article-category">病害虫対策</span>
+      <h1 class="article-title">病虫害情報</h1>
+      <p class="article-subtitle">ネギ栽培で問題となる主な病害虫について、発生の特徴や見分け方、効果的な防除方法を専門家が分かりやすく紹介します。</p>
+    </div>
+  </div>
+
+  <section class="reference-table-section" aria-labelledby="pest-expert-title">
+    <h2 class="section-title" id="pest-expert-title">専門家による解説記事</h2>
+    <p class="section-description">ネギの病害虫対策に役立つ、専門家による解説記事をご紹介します。</p>
+    <div class="grid pest-expert-grid" id="pest-expert-articles" data-pest-paper="negi" aria-live="polite">
+      <p class="section-description">記事を読み込んでいます。</p>
+    </div>
+  </section>
+</main>
+
+<!-- Footer will be loaded here by JavaScript -->
+<div id="footer-container"></div>
+
+  <!-- 全paper共通 -->
+  <script src="./auth.js"></script>
+  <script src="../app.js"></script>
+</body>
+</html>

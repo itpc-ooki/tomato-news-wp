@@ -36,11 +36,17 @@ class Tomato_Market_Data {
             'tochiotome'  => 'とちおとめ',
             'tochiaika'   => 'とちあいか',
         ],
+        'negi' => [
+            'negi-white' => '白ネギ',
+            'negi-green' => '青ネギ',
+            'negi-small' => '小ネギ',
+        ],
     ];
 
     const PAPER_LABELS = [
         'tomato'     => 'トマト新聞',
         'ichigo' => 'イチゴ新聞',
+        'negi'   => 'ネギ新聞',
     ];
 
     public static function init(): void {
@@ -65,6 +71,7 @@ class Tomato_Market_Data {
         if (defined('WP_CLI') && WP_CLI) {
             WP_CLI::add_command('tomato market export', [__CLASS__, 'cli_export']);
             WP_CLI::add_command('ichigo market seed', [__CLASS__, 'cli_seed_ichigo']);
+            WP_CLI::add_command('negi market seed', [__CLASS__, 'cli_seed_negi']);
         }
     }
 
@@ -503,6 +510,112 @@ class Tomato_Market_Data {
 
         self::export_json_for_paper($paper);
         if (defined('WP_CLI') && WP_CLI) \WP_CLI::success("exported: static/{$paper}/market.json");
+    }
+
+    /**
+     * Seed missing Negi market entries with zero price and volume.
+     *
+     * ## OPTIONS
+     *
+     * [--apply]
+     * : Create the missing entries and queue a Negi build. The default is a dry run.
+     */
+    public static function cli_seed_negi(array $args, array $assoc_args): void {
+        global $wpdb;
+        // Serialize against the Negi migrations that update the paper term.
+        $lock = 'negi-newspaper-' . md5(DB_NAME . ':' . $wpdb->prefix);
+        if ((int)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)', $lock)) !== 1) {
+            \WP_CLI::error('Could not acquire the Negi migration lock.');
+        }
+
+        $error = null;
+        try {
+            self::seed_missing_negi_market_entries(!empty($assoc_args['apply']));
+        } catch (\RuntimeException $exception) {
+            $error = $exception->getMessage();
+        } finally {
+            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+        }
+        if ($error !== null) {
+            \WP_CLI::error($error);
+        }
+    }
+
+    private static function seed_missing_negi_market_entries(bool $apply): void {
+        $paper = get_term_by('slug', 'negi', self::TAX_PAPER);
+        $queue = Tomato_Auto_Static_Build_Queue::class;
+        if (!$paper instanceof \WP_Term || !class_exists($queue)) {
+            throw new \RuntimeException('The Negi paper term and static build queue are required. Run wp negi migrate-newspaper first if the term is missing.');
+        }
+
+        $date = current_time('Y-m-d');
+        $missing = [];
+        foreach (self::get_varieties_for_paper('negi') as $slug => $label) {
+            $existing = self::get_latest_entry('negi', $slug);
+            if ($existing) {
+                \WP_CLI::log("Keep {$label} (post #{$existing['post_id']}).");
+            } else {
+                $missing[$slug] = $label;
+                \WP_CLI::log("Create {$date} {$label} (price 0, volume 0).");
+            }
+        }
+
+        if (!$apply) {
+            \WP_CLI::success('Dry run complete. Pass --apply to seed the missing entries.');
+            return;
+        }
+
+        // Queue only Negi after the new posts have their paper and market values.
+        remove_action('save_post_' . self::CPT, [$queue, 'on_save_market_data'], 20);
+        remove_action('transition_post_status', [$queue, 'on_transition_market_data_status'], 30);
+        remove_action('set_object_terms', [__CLASS__, 'handle_term_change'], 10);
+        remove_action('before_delete_post', [__CLASS__, 'handle_status_change'], 10);
+        remove_action('before_delete_post', [$queue, 'on_deleted_market_data'], 30);
+        remove_action('deleted_post', [$queue, 'on_deleted_post'], 10);
+        try {
+            foreach ($missing as $slug => $label) {
+                self::create_negi_market_entry($paper, $date, $slug, $label);
+            }
+        } finally {
+            add_action('save_post_' . self::CPT, [$queue, 'on_save_market_data'], 20, 3);
+            add_action('transition_post_status', [$queue, 'on_transition_market_data_status'], 30, 3);
+            add_action('set_object_terms', [__CLASS__, 'handle_term_change'], 10, 6);
+            add_action('before_delete_post', [__CLASS__, 'handle_status_change'], 10, 1);
+            add_action('before_delete_post', [$queue, 'on_deleted_market_data'], 30, 1);
+            add_action('deleted_post', [$queue, 'on_deleted_post'], 10, 1);
+            $queue::request_build(['negi'], 'Negi market data seed');
+        }
+
+        \WP_CLI::success(sprintf('Created %d Negi market entries. A Negi build was queued.', count($missing)));
+    }
+
+    private static function create_negi_market_entry(\WP_Term $paper, string $date, string $slug, string $label): void {
+        $post_id = wp_insert_post([
+            'post_type' => self::CPT,
+            'post_status' => 'draft',
+            'post_title' => "{$date} {$label}",
+            'meta_input' => [
+                'market_date' => $date,
+                'market_variety' => $slug,
+                'market_price' => 0,
+                'market_volume' => 0,
+            ],
+        ], true);
+        if (is_wp_error($post_id) || !$post_id) {
+            throw new \RuntimeException("Could not create {$label}." . (is_wp_error($post_id) ? ' ' . $post_id->get_error_message() : ''));
+        }
+
+        $terms = wp_set_object_terms($post_id, [(int)$paper->term_id], self::TAX_PAPER);
+        if (is_wp_error($terms)) {
+            wp_delete_post($post_id, true);
+            throw new \RuntimeException("Could not assign {$label} to Negi. " . $terms->get_error_message());
+        }
+
+        $published = wp_update_post(['ID' => $post_id, 'post_status' => 'publish'], true);
+        if (is_wp_error($published) || !$published) {
+            wp_delete_post($post_id, true);
+            throw new \RuntimeException("Could not publish {$label}." . (is_wp_error($published) ? ' ' . $published->get_error_message() : ''));
+        }
     }
 
     /**

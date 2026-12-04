@@ -1,0 +1,117 @@
+:root,
+body.page-feature {
+  --accent: #367C48;
+  --accent-2: #285E37;
+  --accent-light: #EDF5EE;
+}
+
+#highlight .mark,
+.sp-hero-copy .mark,
+.pr-link-emphasis {
+  color: var(--accent);
+}
+
+.negi-empty {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  background: var(--accent-light);
+  color: var(--muted);
+}
+
+.page-web-seminar .seminar-video-wrapper {
+  display: block;
+}
+
+.page-web-seminar .video-player-wrapper iframe {
+  border: 0;
+}
+
+.page-web-seminar #videoModal .modal-close {
+  top: 0.5rem;
+  right: 0.5rem;
+}
+
+.page-web-seminar #videoModal .paywall-btn-register {
+  background: var(--accent);
+}
+
+@media (max-width: 768px) {
+  .page-web-seminar #videoModal .modal-content {
+    max-height: calc(100dvh - 40px);
+    overflow: auto;
+  }
+
+  .page-web-seminar .video-player-wrapper.is-paywalled {
+    display: none;
+  }
+
+  .page-web-seminar #videoModal #paywall-gate {
+    position: relative;
+    inset: auto;
+    padding-top: 3rem;
+  }
+}
+
+.negi-related-articles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+
+.negi-related-articles .article-card {
+  display: block;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.negi-related-articles .article-card:hover {
+  border-color: var(--accent);
+}
+
+.negi-related-articles .article-card-title {
+  color: var(--accent);
+  font-size: 1.125rem;
+}
+
+#highlight .left-hero > .mark {
+  border-color: #367C4833;
+}
+
+.page-survey .hero-banner {
+  background: linear-gradient(135deg, var(--accent-light), #DCEBDF);
+  box-shadow: 0 4px 12px #367C481A;
+}
+
+.page-variety .variety-table tbody tr:hover td {
+  background: var(--accent-light);
+}
+
+#highlight:not(.has-negi-articles) :is(.right-gallery, .sp-lanes) {
+  visibility: hidden;
+}
+
+#highlight :is(a.vtile, .sp-lanes a.tile):not([href]) {
+  display: none !important;
+}
+
+.market-card[data-variety] {
+  background: var(--accent-light);
+}
+
+.market-card[data-variety]::before,
+.market-indicators .indicator-dot.active {
+  background: var(--accent);
+}
+
+.market-card[data-variety] .variety-name {
+  color: var(--accent);
+}
+
+.hdr-actions .btn:disabled,
+.hero-actions .btn:disabled,
+.mobile-menu-buttons .btn:disabled {
+  cursor: default;
+  font: inherit;
+  opacity: 1;
+}

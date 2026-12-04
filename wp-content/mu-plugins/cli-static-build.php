@@ -30,7 +30,7 @@
  *
  * Expected (for placements):
  * - CPT: ad_item (publish items)
- * - Taxonomy: paper (slug: tomato/leek/ichigo etc)  -> to decide which /static/{paper}/ to write
+ * - Taxonomy: paper (slug: tomato/negi/ichigo etc)  -> to decide which /static/{paper}/ to write
  * - Taxonomy: ad_type (slug: ads/pr/sponsor_ad/sponsor_video/sponsors)
  * - Fields (recommended ACF):
  *   - link_url (URL)
@@ -682,7 +682,7 @@ private static function sync_uploads_assets(): void {
    *
    * Source:
    * - CPT: variety (品種マスタ)
-   * - Category (category slug) is used as "paper" filter (tomato/leek/ichigo)
+   * - Category (category slug) is used as "paper" filter (tomato/negi/ichigo)
    *
    * Output:
    * - /static/{paper}/varieties.json
@@ -731,7 +731,7 @@ private static function sync_uploads_assets(): void {
         $sort     = function_exists('get_field') ? (int) get_field('sort_order', $id) : 0;
 
         // Fallbacks
-        if ($category === '') $category = 'large';
+        if ($category === '' && $paper !== 'negi') $category = 'large';
         if (!is_array($res)) $res = [];
 
         $season_slug = sanitize_title($season_value);
@@ -813,7 +813,7 @@ private static function sync_uploads_assets(): void {
 
       if (!empty($existing_items)) {
         $items = $existing_items;
-      } else {
+      } elseif ($paper !== 'negi') {
         return;
       }
     }
@@ -894,6 +894,15 @@ private static function sync_uploads_assets(): void {
     // Copy any other per-paper static files (e.g. variety.html, varieties.json, assets)
     // so new files under /static-src/{paper}/ are automatically published without code changes.
     self::rcopy($src, $dst);
+
+    if ($paper === 'negi') {
+      // Publish the script with Negi because the queue syncs paper folders independently.
+      foreach (['app.js', 'auth.js', 'variety.js'] as $asset) {
+        if (!copy(self::static_src_root() . '/' . $asset, $dst . '/' . $asset)) {
+          throw new RuntimeException('Could not copy Negi asset: ' . $asset);
+        }
+      }
+    }
 
     // Rewrite only the paper currently being built.
     // /static/{paper}/ is already one directory below /static.
@@ -1578,7 +1587,7 @@ $list[] = [
       'order' => 'ASC',
     ]);
 
-    $default_items = [
+    $default_items = $newspaper_paper === 'negi' ? [] : [
       'featured' => [ 'key' => 'featured', 'label' => '特集記事', 'url' => './feature.html', 'order' => 1 ],
     ];
 
@@ -1586,6 +1595,12 @@ $list[] = [
       foreach ($article_type_terms as $term) {
         if (!($term instanceof WP_Term) || !isset($term->name)) continue;
         if (function_exists('tomato_article_type_belongs_to_paper') && !tomato_article_type_belongs_to_paper($term, $newspaper_paper)) continue;
+
+        if ($newspaper_paper === 'negi') {
+          $item = tomato_normalize_global_menu_item_from_term($term, $newspaper_paper);
+          if ($item) $default_items[$item['key']] = $item;
+          continue;
+        }
 
         $name = trim((string) $term->name);
         $slug = isset($term->slug) ? trim((string) $term->slug) : '';
@@ -1681,7 +1696,8 @@ $list[] = [
       $order_value = self::get_acf_field_value($order_field, $newspaper_post_id);
       $url_value = self::get_acf_field_value($url_field, $newspaper_post_id);
 
-      $order = is_numeric($order_value) && intval($order_value) > 0 ? intval($order_value) : ($index + 1);
+      $default_order = $newspaper_paper === 'negi' ? 999 : $index + 1;
+      $order = is_numeric($order_value) && intval($order_value) > 0 ? intval($order_value) : $default_order;
       $url = is_string($url_value) ? trim($url_value) : '';
       if ($url === '') {
         $url = isset($item['url']) ? (string) $item['url'] : '';
@@ -1776,6 +1792,17 @@ $list[] = [
       foreach ($article_type_terms as $term) {
         if (!($term instanceof WP_Term) || !isset($term->name)) continue;
         if (function_exists('tomato_article_type_belongs_to_paper') && !tomato_article_type_belongs_to_paper($term, $paper)) continue;
+
+        if ($paper === 'negi') {
+          $item = tomato_normalize_global_menu_item_from_term($term, $paper);
+          if (!$item) continue;
+          $key = $item['key'];
+          $settings = $menu_settings_map[sanitize_title($key)] ?? [];
+          $item['url'] = $settings['url'] ?? $item['url'];
+          $item['order'] = $settings['order'] ?? 999;
+          $term_items[$key] = $item;
+          continue;
+        }
 
         $name = trim((string) $term->name);
         $slug = isset($term->slug) ? trim((string) $term->slug) : '';
@@ -1919,7 +1946,7 @@ $list[] = [
 
     // Ichigo uses 特集・レポート as its feature/news entry and must not receive
     // the Tomato-only hardcoded 特集記事 menu item.
-    if ($paper !== 'ichigo' && !isset($term_items['featured'])) {
+    if (!in_array($paper, ['ichigo', 'negi'], true) && !isset($term_items['featured'])) {
       $featured_order = isset($menu_settings_map['featured']['order']) && intval($menu_settings_map['featured']['order']) > 0
         ? intval($menu_settings_map['featured']['order'])
         : 1;

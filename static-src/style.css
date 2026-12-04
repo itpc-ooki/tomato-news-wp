@@ -14525,6 +14525,18 @@ body.page-register{
   --rg-shadow:0 20px 50px rgba(16,24,40,.10);
   --rg-radius:16px;
 }
+body[data-paper="negi"] {
+  --accent: #367C48;
+  --accent-2: #285E37;
+  --accent-light: #EDF5EE;
+}
+body.page-register[data-paper="negi"] {
+  --rg-accent: var(--accent);
+  --rg-accent-2: var(--accent-2);
+  --rg-accent-deep: var(--accent-2);
+  --rg-accent-light: var(--accent-light);
+  --rg-grad: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
 body.page-register .rg-band *,body.page-register .rg-band *::before,body.page-register .rg-band *::after,body.page-register .rg-faq *,body.page-register .rg-faq *::before,body.page-register .rg-faq *::after{box-sizing:border-box}
 
 body.page-register .rg-band,body.page-register .rg-faq{color:var(--rg-text);font-family:"Noto Sans JP",system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Yu Gothic UI",sans-serif;font-size:16px;line-height:1.8;-webkit-font-smoothing:antialiased}
