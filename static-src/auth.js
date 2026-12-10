@@ -1749,8 +1749,15 @@
     return '/static/';
   }
 
+  function getHostedAccountPaper(){
+    if (!location.pathname.startsWith('/static/account/')) return '';
+    var match = location.hostname.match(/^(?:stg-)?([a-z0-9]+(?:-[a-z0-9]+)*)\.agrinews\.jp$/i);
+    var paper = match ? match[1].toLowerCase() : '';
+    return paper === 'www' ? '' : paper;
+  }
+
   window.__detectPaper = function(){
-    var sitePaper = window.TomatoAuth?.sessionSitePaper?.();
+    var sitePaper = window.TomatoAuth?.sessionSitePaper?.() || getHostedAccountPaper();
     if (sitePaper) return sitePaper;
     try{
       var sp = new URLSearchParams(location.search || '');
@@ -1781,7 +1788,7 @@
 
   window.__paperTop = function(paper){
     var p = (paper || window.__detectPaper() || 'tomato').toLowerCase();
-    if (allowed.indexOf(p) < 0) p = 'tomato';
+    if (allowed.indexOf(p) < 0 && p !== getHostedAccountPaper()) p = 'tomato';
     return staticRoot() + p + '/index.html';
   };
 })();

@@ -1932,11 +1932,20 @@ function renderGraphItems(items) {
     }
   }
 
+  function getPaperComponentsRoot() {
+    const paper = getCurrentPaper();
+    // Tomato and Ichigo use the legacy shared components. New editions can
+    // supply their own components under the same path convention as Negi.
+    const hasOwnComponents = paper === 'negi' ||
+      (getPaperFromPath() === 'account' && paper && !['tomato', 'ichigo'].includes(paper));
+    return hasOwnComponents ? `/static/${encodeURIComponent(paper)}/components` : '/static/components';
+  }
+
   // Load header component
   (async function() {
     try {
-      const components = getCurrentPaper() === 'negi' ? '/static/negi/components' : '/static/components';
-      const response = await fetch(`${components}/header.html`, { cache: 'no-store' });
+      const response = await fetch(`${getPaperComponentsRoot()}/header.html`, { cache: 'no-store' });
+      if (!response.ok) throw new Error(`Header request failed (${response.status})`);
       const html = await response.text();
       const headerContainer = document.getElementById('header-container');
       if (headerContainer) {
@@ -2248,8 +2257,8 @@ function renderGraphItems(items) {
 // Load footer component
   (async function() {
     try {
-      const components = getCurrentPaper() === 'negi' ? '/static/negi/components' : '/static/components';
-      const response = await fetch(`${components}/footer.html`, { cache: 'no-store' });
+      const response = await fetch(`${getPaperComponentsRoot()}/footer.html`, { cache: 'no-store' });
+      if (!response.ok) throw new Error(`Footer request failed (${response.status})`);
       const html = await response.text();
       const footerContainer = document.getElementById('footer-container');
       if (footerContainer) {
@@ -2358,17 +2367,14 @@ function renderGraphItems(items) {
   // =========================================================
   // Header account links: keep ?paper=... in sync with current paper
   // - Works on /static/{paper}/* pages (paper from path)
-  // - Works on /static/account/* pages (paper from query param)
+  // - Works on /static/account/* pages (paper from the shared account resolver)
   // =========================================================
   function getCurrentPaper() {
     const fromPath = getPaperFromPath();
-    // Shared account pages use the site paper or the paper in the query string.
-    if (!fromPath || fromPath === "account") {
-      if (window.TomatoAuth?.sessionSitePaper?.() === 'negi') return 'negi';
-      const qp = getQueryParam("paper");
-      return qp ? String(qp) : null;
+    if (fromPath === "account") {
+      return window.__detectPaper?.() || getQueryParam("paper");
     }
-    return fromPath;
+    return fromPath || getQueryParam("paper");
   }
 
   function updateHeaderAccountLinks() {
