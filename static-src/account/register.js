@@ -72,8 +72,8 @@
     return 'tomato';
   })();
   form.elements.paper.value = detectedPaper;
-  const campaign = $('#rg-registration-campaign');
-  if (campaign && (detectedPaper === 'tomato' || detectedPaper === 'ichigo')) {
+  const campaign = $(`template[data-campaign-paper="${detectedPaper}"]`);
+  if (campaign) {
     const expiresAt = Date.parse(campaign.dataset.expiresAt);
     if (Date.now() < expiresAt) {
       const banner = campaign.content.firstElementChild;
