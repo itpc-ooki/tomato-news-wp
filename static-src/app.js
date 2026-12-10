@@ -10512,20 +10512,15 @@ Desktop header nav auto-fit (single line)
     return window.location.pathname.includes('/static/account/');
   }
 
-  function getPaper() {
-    try {
-      const sp = new URLSearchParams(window.location.search || "");
-      return sp.get("paper") || "tomato";
-    } catch (e) {
-      return "tomato";
-    }
-  }
-
   function applyFavicon() {
     if (!isSharedAccountPage()) return;
 
-    const paper = getPaper();
-    const href = `/static/${paper}/assets/images/favicon.ico`;
+    const paper = window.__detectPaper?.() || "tomato";
+    // Negi currently has a published logo and no dedicated favicon.
+    const href = paper === "negi"
+      ? "/static/common/img/negipaper_logo.webp"
+      : `/static/${encodeURIComponent(paper)}/assets/images/favicon.ico`;
+    const type = paper === "negi" ? "image/webp" : "image/x-icon";
 
     document.querySelectorAll("link[rel='icon'], link[rel='shortcut icon']").forEach(function (el) {
       el.remove();
@@ -10534,12 +10529,12 @@ Desktop header nav auto-fit (single line)
     const icon = document.createElement("link");
     icon.rel = "icon";
     icon.href = href;
-    icon.type = "image/x-icon";
+    icon.type = type;
 
     const shortcut = document.createElement("link");
     shortcut.rel = "shortcut icon";
     shortcut.href = href;
-    shortcut.type = "image/x-icon";
+    shortcut.type = type;
 
     document.head.appendChild(icon);
     document.head.appendChild(shortcut);
