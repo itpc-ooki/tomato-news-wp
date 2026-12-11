@@ -2303,16 +2303,14 @@ function renderGraphItems(items) {
   // =========================================================
   // Header account links: keep ?paper=... in sync with current paper
   // - Works on /static/{paper}/* pages (paper from path)
-  // - Works on /static/account/* pages (paper from query param)
+  // - Works on /static/account/* pages (paper from the shared account resolver)
   // =========================================================
   function getCurrentPaper() {
     const fromPath = getPaperFromPath();
-    // If we are on /static/account/... then the "paper" lives in query string
-    if (!fromPath || fromPath === "account") {
-      const qp = getQueryParam("paper");
-      return qp ? String(qp) : null;
+    if (fromPath === "account") {
+      return window.__detectPaper?.() || getQueryParam("paper");
     }
-    return fromPath;
+    return fromPath || getQueryParam("paper");
   }
 
   function updateHeaderAccountLinks() {
@@ -10343,19 +10341,14 @@ Desktop header nav auto-fit (single line)
   }
 
   function getPaper() {
-    try {
-      const sp = new URLSearchParams(window.location.search || "");
-      return sp.get("paper") || "tomato";
-    } catch (e) {
-      return "tomato";
-    }
+    return window.__detectPaper?.() || "tomato";
   }
 
   function applyFavicon() {
     if (!isSharedAccountPage()) return;
 
     const paper = getPaper();
-    const href = `/static/${paper}/assets/images/favicon.ico`;
+    const href = `/static/${encodeURIComponent(paper)}/assets/images/favicon.ico`;
 
     document.querySelectorAll("link[rel='icon'], link[rel='shortcut icon']").forEach(function (el) {
       el.remove();

@@ -4656,6 +4656,15 @@ a{ color:inherit; text-decoration:none}
   padding-bottom: 30px;
 }
 
+.page-register .registration-campaign-banner {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: auto 1083 / 345;
+  object-fit: contain;
+  margin: 12px 0 36px;
+}
+
 .page-register .register-banner {
   max-width: 100%;
   margin: 0 auto 30px;
@@ -4670,6 +4679,10 @@ a{ color:inherit; text-decoration:none}
 }
 
 @media (max-width: 768px) {
+  .page-register .registration-campaign-banner {
+    margin: 12px 0 24px;
+  }
+
   .page-register .register-banner {
     margin-bottom: 24px;
   }
