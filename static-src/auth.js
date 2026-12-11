@@ -1984,6 +1984,10 @@ var currentStep = 1;
 
         // フォームの初期化
         document.addEventListener('DOMContentLoaded', function() {
+            // The redesigned form is initialized by account/register.js.
+            var legacyRegistrationForm = document.getElementById('registrationForm');
+            if (!legacyRegistrationForm) return;
+
             // paper-aware TOP links
             document.querySelectorAll('[data-paper-top-link="1"]').forEach(function(a){ a.href = window.__paperTop(); });
 
@@ -2086,13 +2090,10 @@ var currentStep = 1;
             });
 
             // フォーム送信処理
-            var legacyRegistrationForm = document.getElementById('registrationForm');
-            if (legacyRegistrationForm) {
-                legacyRegistrationForm.addEventListener('submit', function(e) {
-                    e.preventDefault();
-                    submitForm();
-                });
-            }
+            legacyRegistrationForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                submitForm();
+            });
         });
 
         function updateProgressBar() {
