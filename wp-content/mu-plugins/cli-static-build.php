@@ -1469,6 +1469,11 @@ $list[] = [
     $posts_json_path = $static_paper_root . '/posts.json';
     file_put_contents($posts_json_path, wp_json_encode($list, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
 
+    // Separate, article-based advertising feed for Negi only.
+    if ($paper === 'negi') {
+      negi_export_advertisements($list, $static_paper_root);
+    }
+
     self::build_archive_filters_json($paper);
     self::build_menu_json($paper);
 

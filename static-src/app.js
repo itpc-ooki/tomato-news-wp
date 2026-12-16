@@ -4789,8 +4789,10 @@ function updateDetailBreadcrumb(post) {
   const breadcrumb = document.querySelector('nav.breadcrumb[aria-label="パンくずリスト"]');
   if (!breadcrumb) return;
 
-  const articleType = normalizeDetailArticleTypeLabel(post && post.article_type);
-  const listHref = buildArticleTypeListHref(articleType);
+  const isNegiAdvertisement = getPaperFromPath() === 'negi' &&
+    Array.isArray(post && post.article_type_slugs) && post.article_type_slugs.includes('negi-advertisements');
+  const articleType = isNegiAdvertisement ? '広告一覧' : normalizeDetailArticleTypeLabel(post && post.article_type);
+  const listHref = isNegiAdvertisement ? '/static/negi/advertisements.html' : buildArticleTypeListHref(articleType);
 
   const homeLink = breadcrumb.querySelector('a[href*="index.html"]');
   if (homeLink) {
@@ -6845,12 +6847,17 @@ async function loadAndRenderPlacementsJson(paper) {
     if (hasVtiles) {
       const url = `/static/${paper}/posts.json`;
       const posts = await fetchJson(url);
-      latestTopPostsForHighlight = Array.isArray(posts) ? posts.slice() : [];
+      // Negi advertisement articles have their own homepage section.
+      const highlightPosts = paper === 'negi' && Array.isArray(posts)
+        ? posts.filter(post => !Array.isArray(post && post.article_type_slugs) ||
+          !post.article_type_slugs.includes('negi-advertisements'))
+        : posts;
+      latestTopPostsForHighlight = Array.isArray(highlightPosts) ? highlightPosts.slice() : [];
       if (paper === 'negi' && latestTopPostsForHighlight.length > 0) {
         document.getElementById('highlight')?.classList.add('has-negi-articles');
       }
-      renderTopVtiles(posts);
-      renderTopLaneTiles(posts); // ✅ add: fill .sp-lanes tiles too
+      renderTopVtiles(highlightPosts);
+      renderTopLaneTiles(highlightPosts); // ✅ add: fill .sp-lanes tiles too
       // Fill the homepage news cards from posts.json by article type.
       await renderNewsSection(posts, paper);
 
@@ -10513,12 +10520,12 @@ Desktop header nav auto-fit (single line)
   }
 
   function applyFavicon() {
-    if (!isSharedAccountPage()) return;
+    const isNegiPage = /^\/static\/negi(?:\/|$)/.test(window.location.pathname);
+    if (!isSharedAccountPage() && !isNegiPage) return;
 
-    const paper = window.__detectPaper?.() || "tomato";
-    // Negi currently has a published logo and no dedicated favicon.
+    const paper = isNegiPage ? "negi" : (window.__detectPaper?.() || "tomato");
     const href = paper === "negi"
-      ? "/static/common/img/negipaper_logo.webp"
+      ? "/static/negi/assets/images/favicon.webp"
       : `/static/${encodeURIComponent(paper)}/assets/images/favicon.ico`;
     const type = paper === "negi" ? "image/webp" : "image/x-icon";
 
