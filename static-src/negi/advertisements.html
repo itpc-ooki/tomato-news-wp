@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>広告一覧｜ネギ新聞</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="./negi.css">
+  <link rel="stylesheet" href="./advertisements.css">
+  <link rel="icon" href="./assets/images/favicon.webp" type="image/webp">
+</head>
+<body class="page-negi-advertisements">
+  <div id="header-container"></div>
+  <main class="negi-advertisements-page">
+    <div class="negi-advertisements-intro">
+      <nav class="negi-advertisements-breadcrumb" aria-label="パンくずリスト">
+        <a href="./index.html">ホーム</a> <span aria-hidden="true">›</span> 広告一覧
+      </nav>
+      <h1>注目農業アイテム（PR）</h1>
+      <p>日本農業新聞「ネギ特集」など、紙面に掲載された種苗・農薬・肥料・各種農業資材を一覧でご紹介します。</p>
+    </div>
+    <div class="negi-advertisements-grid" data-negi-advertisements="all"></div>
+    <p class="negi-empty" data-negi-advertisements-status role="status">読み込み中です。</p>
+  </main>
+  <div id="footer-container"></div>
+  <script src="./auth.js"></script>
+  <script src="./app.js"></script>
+  <script src="./advertisements.js" defer></script>
+</body>
+</html>

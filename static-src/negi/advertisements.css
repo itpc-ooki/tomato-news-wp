@@ -1,0 +1,118 @@
+#negi-advertisements {
+  margin-block: 24px;
+}
+.negi-advertisements-link {
+  color: inherit;
+  text-decoration: none;
+}
+.negi-advertisements-link:hover,
+.negi-advertisements-link:focus-visible {
+  text-decoration: underline;
+}
+.negi-advertisements-link .pr-link-emphasis {
+  text-decoration: underline;
+}
+.negi-advertisements-page {
+  max-width: 1600px;
+  margin-inline: auto;
+  padding: 24px 16px 48px;
+}
+.negi-advertisements-intro {
+  margin-bottom: 24px;
+}
+.negi-advertisements-breadcrumb {
+  margin-bottom: 16px;
+  font-size: 0.875rem;
+  color: var(--muted, #616561);
+}
+.negi-advertisements-intro h1 {
+  font-size: clamp(1.35rem, 2.2vw, 1.9rem);
+  margin: 0 0 12px;
+  color: var(--accent, #367c48);
+}
+.negi-advertisements-intro p {
+  margin: 0;
+  line-height: 1.7;
+}
+.negi-advertisements-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  align-items: stretch;
+}
+.negi-advertisement-card {
+  display: grid;
+  grid-template-rows: auto 6.25rem;
+  min-width: 0;
+  color: inherit;
+  background: #fff;
+  text-decoration: none;
+  border: 1px solid #e1e5df;
+  overflow: hidden;
+}
+.negi-advertisement-card:hover,
+.negi-advertisement-card:focus-visible {
+  outline: 2px solid var(--accent, #367c48);
+  outline-offset: -2px;
+}
+.negi-advertisement-media {
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f4f5f2;
+}
+.negi-advertisement-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.negi-advertisement-media .negi-advertisement-placeholder {
+  color: #656b65;
+  font-size: 0.85rem;
+}
+.negi-advertisement-caption {
+  padding: 9px 10px;
+  overflow: hidden;
+  background: #414941;
+  color: #fff;
+}
+.negi-advertisement-caption p {
+  margin: 0;
+}
+.negi-advertisement-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.negi-advertisement-label {
+  background: var(--accent, #367c48);
+  color: #fff;
+  padding: 1px 5px;
+}
+.negi-advertisement-caption h2,
+.negi-advertisement-caption h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: 6px 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+[data-negi-advertisements-status][hidden] { display: none !important; }
+@media (max-width: 1024px) {
+  .negi-advertisements-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  .negi-advertisements-page { padding: 16px 10px 32px; }
+  .negi-advertisements-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .negi-advertisement-card { grid-template-rows: auto 7rem; }
+}

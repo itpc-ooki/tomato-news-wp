@@ -470,6 +470,8 @@ if (!function_exists('tomato_normalize_global_menu_item_from_term')) {
     $url = './list.html?article_type=' . rawurlencode($name);
 
     if ($paper === 'negi') {
+      // This type is reached through the homepage advertisement section, not the global menu.
+      if ($slug === 'negi-advertisements') return null;
       return ['key' => $key, 'label' => $label, 'url' => $url];
     }
 

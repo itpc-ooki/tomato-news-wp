@@ -7,6 +7,7 @@
   <title>ネギ新聞</title>
   <link rel="stylesheet" href="../style.css" />
   <link rel="stylesheet" href="./negi.css">
+  <link rel="stylesheet" href="./advertisements.css">
 </head>
 <body>
 
@@ -357,16 +358,12 @@
     </div>
   </section>
 
-  <!-- 新聞広告紹介枠（一覧タイル） -->
-  <section id="newspaper-ads">
+  <!-- ネギ新聞専用の投稿記事による広告一覧。既存 sponsors.html は保持する。 -->
+  <section id="negi-advertisements" aria-labelledby="negi-advertisements-heading">
     <div class="cat">
-      <h2><a href="./sponsors.html" style="color:inherit; text-decoration:none;">注目農業アイテムは、<span class="pr-link-emphasis">ココ</span>をクリック（PR）</a></h2>
-      <div class="grid">
-        <a class="card" href="#" target="_blank" rel="noopener"></a>
-        <a class="card" href="#" target="_blank" rel="noopener"></a>
-        <a class="card" href="#" target="_blank" rel="noopener"></a>
-        <a class="card" href="#" target="_blank" rel="noopener"></a>
-      </div>
+      <h2 id="negi-advertisements-heading"><a href="./advertisements.html" class="negi-advertisements-link">注目農業アイテムは、<span class="pr-link-emphasis">ココ</span>をクリック（PR）</a></h2>
+      <div class="negi-advertisements-grid" data-negi-advertisements="preview"></div>
+      <p class="negi-empty" data-negi-advertisements-status role="status">読み込み中です。</p>
     </div>
   </section>
 
@@ -461,5 +458,6 @@
   <!-- 全paper共通 -->
   <script src="./auth.js"></script>
   <script src="./app.js"></script>
+  <script src="./advertisements.js" defer></script>
 </body>
 </html>
