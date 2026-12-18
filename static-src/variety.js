@@ -27,10 +27,13 @@
   const isNegi = paper === "negi";
   const DATA_URL = `/static/${paper}/varieties.json`;
   const DEFAULT_SEASON = "summer-autumn";
-  const SEASON_LABELS = {
-    "winter-spring": paper === "negi" ? "秋冬" : "冬春",
-    "summer-autumn": paper === "negi" ? "春夏" : "夏秋",
+  const LEGACY_SEASON_LABELS = {
+    "winter-spring": "冬春",
+    "summer-autumn": "夏秋",
   };
+  let seasonDefinitions = null;
+  let seasonByKey = new Map();
+  let seasonsLoaded = false;
 
   const TAB_KEYS = ["all", "large", "midi", "mini", "rootstock"];
   const CATEGORY_LABELS = {
@@ -53,6 +56,8 @@
     { key: "ネコブセンチュウ", label: "ネコブセンチュウ" },
   ];
 
+  let displayMode = "master";
+  let displayImages = {};
   let allVarieties = [];
   let pointCardsBySeason = {};
   let varietyHeadingsBySeason = {};
@@ -106,27 +111,53 @@
 
   function normalizeSeasonValue(value) {
     const raw = (value ?? "").toString().trim();
-    if (!raw) return DEFAULT_SEASON;
-
-    if (raw === "冬春") return "winter-spring";
-    if (raw === "夏秋") return "summer-autumn";
-
-    const s = normalize(raw).replace(/[_\s]+/g, "-");
-    if (paper === "negi") {
-      if (s === "秋冬" || s === "autumn-winter") return "winter-spring";
-      if (s === "春夏" || s === "spring-summer") return "summer-autumn";
+    if (!raw) return "";
+    // Exact content key or actual term slug; never guess from a different paper.
+    if (seasonDefinitions !== null) {
+      if (seasonByKey.has(raw)) return raw;
+      const slugMatch = seasonDefinitions.find(item => item.slug === raw);
+      if (slugMatch) return slugMatch.key;
     }
-    if (s === "winter" || s === "winterspring") return "winter-spring";
-    if (s === "summer" || s === "summerautumn") return "summer-autumn";
-    if (s === "winter-spring") return "winter-spring";
-    if (s === "summer-autumn") return "summer-autumn";
-
-    return DEFAULT_SEASON;
+    const s = normalize(raw).replace(/[_\s]+/g, "-");
+    let key = "";
+    if (["冬春", "winter", "winterspring", "winter-spring"].includes(s)) key = "winter-spring";
+    if (["夏秋", "summer", "summerautumn", "summer-autumn"].includes(s)) key = "summer-autumn";
+    return seasonDefinitions === null || seasonByKey.has(key) ? key : "";
   }
 
   function getSeasonLabel(value) {
     const key = normalizeSeasonValue(value);
-    return SEASON_LABELS[key] || SEASON_LABELS[DEFAULT_SEASON];
+    return seasonByKey.get(key)?.name || LEGACY_SEASON_LABELS[key] || "";
+  }
+
+  // JSON is authoritative, including an intentionally empty SEASON list.
+  function configureSeasonButtons(json) {
+    if (!json || !Array.isArray(json.seasons)) return;
+    const seen = new Set();
+    seasonDefinitions = json.seasons.filter(item => {
+      if (!item || typeof item.key !== "string" || !item.key || typeof item.name !== "string"
+          || !Number.isInteger(Number(item.id)) || Number(item.id) < 0 || seen.has(item.key)) return false;
+      seen.add(item.key);
+      return true;
+    });
+    seasonByKey = new Map(seasonDefinitions.map(item => [item.key, item]));
+    if (!seasonByKey.has(currentSeason)) currentSeason = seasonDefinitions[0]?.key || "";
+    const root = document.getElementById("seasonSelector");
+    if (!root) return;
+    const buttons = seasonDefinitions.map(item => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "selector-btn";
+      btn.dataset.season = item.key;
+      btn.dataset.seasonId = String(item.id);
+      btn.textContent = item.name;
+      btn.addEventListener("click", () => applySeason(item.key));
+      return btn;
+    });
+    root.replaceChildren(...buttons);
+    el.seasonButtons = buttons;
+    const group = root.closest(".variety-season-selector");
+    if (group) group.hidden = buttons.length === 0;
   }
 
   function getInitialSeason() {
@@ -146,10 +177,8 @@
   function syncSeasonButtons() {
     el.seasonButtons.forEach((btn) => {
       const btnSeason = normalizeSeasonValue(btn.dataset.season || "");
-      const label = btn.textContent.trim();
-      if (paper === "negi" && (label === "冬春" || label === "夏秋")) {
-        btn.textContent = getSeasonLabel(btnSeason);
-      }
+      const label = getSeasonLabel(btnSeason);
+      if (label) btn.textContent = label;
       const active = btnSeason === currentSeason;
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-pressed", active ? "true" : "false");
@@ -159,11 +188,13 @@
   function syncSeasonPanels() {
     if (document.body) {
       document.body.setAttribute("data-variety-season", currentSeason);
+      document.body.setAttribute("data-variety-season-id", String(seasonByKey.get(currentSeason)?.id || ""));
+      if (seasonsLoaded) document.body.setAttribute("data-variety-season-ready", "1");
     }
 
     el.seasonPanels.forEach((panel) => {
       const panelSeason = normalizeSeasonValue(panel.getAttribute("data-season-panel") || "");
-      const active = panelSeason === currentSeason;
+      const active = !!currentSeason && panelSeason === currentSeason;
       panel.hidden = !active;
     });
   }
@@ -184,7 +215,7 @@
   function getVarietyHeadingForSeason(seasonValue) {
     const seasonKey = normalizeSeasonValue(seasonValue);
     const map = (varietyHeadingsBySeason && typeof varietyHeadingsBySeason === "object") ? varietyHeadingsBySeason : {};
-    return map[seasonKey] || map[DEFAULT_SEASON] || {};
+    return map[seasonKey] || (seasonDefinitions === null ? map[DEFAULT_SEASON] : null) || {};
   }
 
   function renderVarietyHeading() {
@@ -192,11 +223,12 @@
     const title = typeof heading.title === "string" ? heading.title.trim() : "";
     const subtitle = typeof heading.subtitle === "string" ? heading.subtitle.trim() : "";
 
-    if (el.articleTitle && title !== "") {
-      el.articleTitle.innerHTML = title;
+    if (el.articleTitle) {
+      if (title !== "") el.articleTitle.innerHTML = title;
+      else if (seasonsLoaded && seasonDefinitions !== null) el.articleTitle.textContent = isNegi ? "ネギの品種情報" : "品種情報";
     }
 
-    if (el.articleSubtitle && subtitle !== "") {
+    if (el.articleSubtitle && (subtitle !== "" || (seasonsLoaded && seasonDefinitions !== null))) {
       el.articleSubtitle.textContent = subtitle;
     }
   }
@@ -204,8 +236,7 @@
   function getExpertIntroForSeason(seasonValue) {
     const seasonKey = normalizeSeasonValue(seasonValue);
     const map = (expertIntroBySeason && typeof expertIntroBySeason === "object") ? expertIntroBySeason : {};
-    const fallback = map[DEFAULT_SEASON] || {};
-    return map[seasonKey] || fallback || {};
+    return map[seasonKey] || (seasonDefinitions === null ? map[DEFAULT_SEASON] : null) || {};
   }
 
   function renderExpertIntro() {
@@ -220,7 +251,7 @@
   function getPointCardsForSeason(seasonValue) {
     const seasonKey = normalizeSeasonValue(seasonValue);
     const map = (pointCardsBySeason && typeof pointCardsBySeason === "object") ? pointCardsBySeason : {};
-    return map[seasonKey] || map[DEFAULT_SEASON] || {};
+    return map[seasonKey] || (seasonDefinitions === null ? map[DEFAULT_SEASON] : null) || {};
   }
 
   function renderPointCards() {
@@ -237,11 +268,7 @@
       const body = typeof data.text === 'string' ? data.text.trim() : '';
       const hasContent = title !== '' || body !== '';
 
-      if (titleEl) {
-        if (title !== '') {
-          titleEl.textContent = title;
-        }
-      }
+      if (titleEl) titleEl.textContent = title;
 
       if (textEl) {
         if (body !== '') {
@@ -277,6 +304,11 @@
     renderPointCards();
     refreshCompanyOptions();
     render();
+    if (seasonsLoaded) {
+      document.dispatchEvent(new CustomEvent("variety-season-changed", {
+        detail: { key: currentSeason, id: Number(seasonByKey.get(currentSeason)?.id || 0) }
+      }));
+    }
   }
 
   function setActiveTab(tabKey, options = {}) {
@@ -537,6 +569,7 @@
   }
 
   function getVarietiesForCurrentSeason() {
+    if (!currentSeason) return [];
     return allVarieties.filter((v) => normalizeSeasonValue(v.season_slug || v.season || "") === currentSeason);
   }
 
@@ -684,7 +717,49 @@
     });
   }
 
+  function renderDisplayMode() {
+    const showMaster = displayMode !== "image";
+    document.querySelectorAll("[data-variety-master-section]").forEach(section => {
+      section.hidden = !showMaster;
+    });
+    const section = document.querySelector("[data-variety-display-image]");
+    const link = document.querySelector("[data-variety-display-image-link]");
+    if (!section || !link) return;
+    // Clear the previous season immediately, including when no image is registered.
+    section.hidden = true;
+    link.removeAttribute("href");
+    link.replaceChildren();
+    if (showMaster || !currentSeason) return;
+    const data = Object.prototype.hasOwnProperty.call(displayImages, currentSeason)
+      ? displayImages[currentSeason] : null;
+    if (!data || typeof data.url !== "string" || !data.url.startsWith("/static/wp-content/uploads/")) return;
+    // Only serve same-origin media paths from the static uploads directory.
+    let url;
+    try {
+      url = new URL(data.url, window.location.origin);
+      if (url.origin !== window.location.origin || !url.pathname.startsWith("/static/wp-content/uploads/")) return;
+    } catch (_) { return; }
+    const img = document.createElement("img");
+    img.alt = typeof data.alt === "string" && data.alt.trim() ? data.alt : `${getSeasonLabel(currentSeason)}の品種一覧`;
+    img.addEventListener("error", () => {
+      // A previous image's late error must not hide a newly selected SEASON.
+      if (link.firstElementChild === img) {
+        section.hidden = true;
+        link.removeAttribute("href");
+        link.replaceChildren();
+      }
+    });
+    link.href = url.href;
+    link.appendChild(img);
+    section.hidden = false;
+    img.src = url.href;
+  }
+
   function render() {
+    // During initialization wait for JSON so an image-only paper never flashes the filters.
+    if (!seasonsLoaded) return;
+    renderDisplayMode();
+    if (displayMode === "image") return;
     const list = getFilteredList();
     renderPills();
 
@@ -784,6 +859,10 @@
     if (!res.ok) throw new Error(`Failed to load ${DATA_URL}: ${res.status}`);
     const json = await res.json();
 
+    configureSeasonButtons(json);
+    displayMode = json?.display?.mode === "image" ? "image" : "master";
+    displayImages = json?.display?.images && typeof json.display.images === "object" && !Array.isArray(json.display.images)
+      ? json.display.images : {};
     const items = Array.isArray(json) ? json : (json?.items ?? []);
     pointCardsBySeason = (!Array.isArray(json) && json && typeof json.point_cards === 'object' && json.point_cards) ? json.point_cards : {};
     varietyHeadingsBySeason = (!Array.isArray(json) && json && typeof json.variety_headings === 'object' && json.variety_headings)
@@ -806,7 +885,7 @@
     }));
 
     populateSelectOptions();
-    renderPointCards();
+    seasonsLoaded = true;
     applySeason(currentSeason);
   }
 
@@ -880,6 +959,8 @@
   setView("list");
   loadData().catch((err) => {
     console.error(err);
+    displayMode = "master";
+    renderDisplayMode();
     const msg =
       `<div class="loading">データの読み込みに失敗しました。<br>` +
       `URL: ${escapeHtml(DATA_URL)}<br>` +

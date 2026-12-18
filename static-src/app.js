@@ -304,8 +304,11 @@ function isNegiArticleType(post, types) {
     if (!document.body || !document.body.classList.contains("page-survey")) return;
     if (window.__JA_SURVEY_EARLY_BOUND__) return;
     window.__JA_SURVEY_EARLY_BOUND__ = true;
+    const isNegiSurvey = document.body.hasAttribute("data-negi-survey");
+    let negiSurveyStarted = false;
 
     function syncSurveyPageIntro() {
+      if (isNegiSurvey) return; // Negi syncs its subtitle with the selected TOP record.
       const intro = document.getElementById("surveyPageIntro");
       if (!intro) return;
 
@@ -407,7 +410,7 @@ function isNegiArticleType(post, types) {
         `<div class="association-tile-img">${
           image
             ? `<img src="${escapeHtmlLocal(image)}" alt="${escapeHtmlLocal(title)}" loading="lazy">`
-            : `<div class="association-tile-placeholder">産地データ検索</div>`
+            : `<div class="association-tile-placeholder">${isNegiSurvey ? "ＪＡ部会アンケート" : "産地データ検索"}</div>`
         }</div>` +
         `<div class="association-tile-overlay">` +
           `<div class="association-tile-prefecture">${escapeHtmlLocal(prefectureName)}</div>` +
@@ -451,6 +454,11 @@ function isNegiArticleType(post, types) {
     }
 
     async function loadSurveyData() {
+      if (isNegiSurvey) {
+        const rows = await fetchJsonLocal("/static/negi/survey.json");
+        if (!Array.isArray(rows)) throw new Error("Invalid Negi survey.json");
+        return rows;
+      }
       const posts = await loadPostsIndexLocal();
       return (Array.isArray(posts) ? posts : []).filter(function(post) {
         return String((post && post.article_type) || "").trim() === "産地データ検索";
@@ -744,7 +752,9 @@ function isNegiArticleType(post, types) {
           section_highlight: String(source.section_highlight || source.sectionHighlight || "").trim(),
           items: normalizeGraphItems(sourceItems)
         };
-      }).filter(function(graph){ return graph.items.length; });
+      }).filter(function(graph){
+        return graph.items.length || graph.section_text || graph.section_highlight;
+      });
 
       return {
         id: Number(entry.id || 0),
@@ -892,11 +902,20 @@ function renderGraphItems(items) {
 
     function renderSurveyTopContent(entry) {
       const root = document.getElementById("surveyTopDynamicContent");
-      if (!root || !entry || !entry.graphs.length) return;
+      if (!root || !entry) return;
 
-      const detailTitle = entry.detail_title || "部会アンケート詳細";
-      const detailSubtitle = entry.detail_subtitle || "アンケート集計結果";
-      const detailDescription = entry.detail_description || "全国の回答結果をもとに主な課題をまとめています。";
+      const wrapper = root.closest(".survey-detail");
+      const hasSections = entry.graphs.length > 0;
+      const hasOverview = Boolean(entry.detail_title || entry.detail_subtitle || entry.detail_description);
+      if (wrapper) wrapper.hidden = !hasSections && !hasOverview;
+      if (!hasSections && !hasOverview) {
+        root.replaceChildren();
+        return;
+      }
+
+      const detailTitle = entry.detail_title || (hasSections ? "部会アンケート詳細" : "");
+      const detailSubtitle = entry.detail_subtitle || (hasSections ? "アンケート集計結果" : "");
+      const detailDescription = entry.detail_description || (hasSections ? "全国の回答結果をもとに主な課題をまとめています。" : "");
 
       const icons = [
         '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"></path></svg>',
@@ -909,6 +928,10 @@ function renderGraphItems(items) {
         const sectionTextHtml = renderParagraphBlocks(graph.section_text);
         const sectionHighlightHtml = renderParagraphBlocks(graph.section_highlight);
         const hasTextContent = Boolean(sectionTextHtml || sectionHighlightHtml);
+        const hasChart = graph.items.length > 0;
+        const chartIndex = /^graph[1-4]$/.test(graph.id) ? Number(graph.id.slice(-1)) : index + 1;
+
+        if (!hasTextContent && !hasChart) return "";
 
         return `
           <div class="detail-section">
@@ -916,26 +939,26 @@ function renderGraphItems(items) {
               <div class="detail-section-icon">${icons[Math.min(index, icons.length - 1)] || icons[icons.length - 1]}</div>
               <h3 class="detail-section-title">${escapeHtmlLocal(sectionTitle)}</h3>
             </div>
-            <div class="detail-content${hasTextContent ? " has-text" : ""}">
-              <div class="detail-text${hasTextContent ? "" : " is-empty"}">
+            <div class="detail-content${hasTextContent ? " has-text" : ""}"${hasTextContent && hasChart ? "" : ' style="grid-template-columns: minmax(0, 1fr)"'}>
+              ${hasTextContent ? `<div class="detail-text">
                 ${sectionTextHtml}
                 ${sectionHighlightHtml ? `<div class="detail-highlight">${sectionHighlightHtml}</div>` : ""}
-              </div>
-              <div class="detail-chart">
-                <p class="chart-title-small">グラフ${index + 1}「${escapeHtmlLocal(graph.title)}」</p>
+              </div>` : ""}
+              ${hasChart ? `<div class="detail-chart">
+                <p class="chart-title-small">グラフ${chartIndex}「${escapeHtmlLocal(graph.title)}」</p>
                 <div class="simple-bar-chart">${renderGraphItems(graph.items)}</div>
-              </div>
+              </div>` : ""}
             </div>
           </div>`;
       });
 
       root.innerHTML = `
         <div class="survey-detail-header">
-          <h2 class="survey-detail-title">${escapeHtmlLocal(detailTitle)}</h2>
-          <p class="survey-detail-subtitle">${escapeHtmlLocal(detailSubtitle)}</p>
-          <p class="survey-detail-description">${escapeHtmlLocal(detailDescription)}</p>
+          ${detailTitle ? `<h2 class="survey-detail-title">${escapeHtmlLocal(detailTitle)}</h2>` : ""}
+          ${detailSubtitle ? `<p class="survey-detail-subtitle">${escapeHtmlLocal(detailSubtitle)}</p>` : ""}
+          ${detailDescription ? `<p class="survey-detail-description">${escapeHtmlLocal(detailDescription)}</p>` : ""}
         </div>
-        ${sections.join("") || '<div class="survey-top-empty">グラフデータがありません。</div>'}`;
+        ${sections.join("")}`;
     }
 
 
@@ -960,6 +983,8 @@ function renderGraphItems(items) {
       if (totalProducers) totalProducers.textContent = "—";
       if (responseRate) responseRate.textContent = "—";
       if (root) {
+        const wrapper = root.closest(".survey-detail");
+        if (wrapper) wrapper.hidden = false;
         root.innerHTML = '<div class="survey-top-empty">選択された年度・シーズンに一致する産地データTOPデータがありません。</div>';
       }
     }
@@ -982,9 +1007,220 @@ function renderGraphItems(items) {
       renderSurveyTopContent(entry);
     }
 
+    // Negi uses the same paper-specific SEASON master as the variety page.
+    // Keep the old survey path for Tomato and Ichigo.
+    async function runNegiSurvey() {
+      const [posts, data] = await Promise.all([
+        loadSurveyData(),
+        fetchJsonLocal("/static/negi/survey-top.json")
+      ]);
+      if (!data || !Array.isArray(data.year_options) || !Array.isArray(data.season_options)) {
+        throw new Error("Negi survey filters are missing; rebuild the paper.");
+      }
+
+      const years = data.year_options.filter(function(option) {
+        return option && String(option.value || "").trim();
+      }).map(function(option) {
+        return { value: String(option.value), label: String(option.label || option.value) };
+      });
+      const seasons = data.season_options.filter(function(option) {
+        return option && Number.isInteger(Number(option.id)) && Number(option.id) > 0 && option.key && option.name;
+      }).map(function(option) {
+        return { id: Number(option.id), key: String(option.key), slug: String(option.slug || ""), name: String(option.name) };
+      });
+      const topEntries = (Array.isArray(data.items) ? data.items : []).filter(function(entry) {
+        return entry && entry.survey_target_paper === "negi";
+      }).map(normalizeSurveyTopEntry).filter(Boolean);
+
+      function matchesYear(post, year) {
+        if (!year) return false;
+        return Array.isArray(post.survey_year_slugs) && post.survey_year_slugs.some(function(value) {
+          return String(value) === year.value;
+        });
+      }
+
+      function matchesSeason(post, season) {
+        return !!season && Array.isArray(post.season_ids) && post.season_ids.some(function(id) {
+          return Number(id) === season.id;
+        });
+      }
+
+      function hasPosts(year, season) {
+        return posts.some(function(post) {
+          return matchesYear(post, year) && matchesSeason(post, season) && getPostPrefectures(post).length > 0;
+        });
+      }
+
+      function findTop(year, season) {
+        if (!year || !season) return null;
+        return topEntries.find(function(entry) {
+          const sameYear = entry.survey_year === year.value || entry.survey_year === year.label.replace(/年$/, "");
+          const entrySeason = entry.survey_season_slug || entry.survey_season;
+          const legacy = normalizeSurveySeasonValue(entrySeason);
+          const sameSeason = (entrySeason && entrySeason === season.slug) || entrySeason === season.key
+            || (season.key === "winter-spring" && legacy === "winter")
+            || (season.key === "summer-autumn" && legacy === "summer");
+          return sameYear && sameSeason;
+        }) || null;
+      }
+
+      const requested = getRequestedSurveyKey();
+      let season = seasons.find(function(option) {
+        return requested.season === option.key || requested.season === option.slug || requested.season === String(option.id);
+      }) || seasons.find(function(option) {
+        const key = normalizeSurveySeasonValue(requested.season);
+        return (key === "winter" && option.key === "winter-spring") || (key === "summer" && option.key === "summer-autumn");
+      }) || null;
+      // Prefer the newest visible year containing articles; respect a valid explicit selection.
+      const newestFirst = years.slice().reverse();
+      let year = years.find(function(option) {
+        return requested.year === option.value || requested.year === option.label || requested.year === option.label.replace(/年$/, "");
+      }) || newestFirst.find(function(option) {
+        return (season ? [season] : seasons).some(function(candidate) { return hasPosts(option, candidate); });
+      }) || newestFirst.find(function(option) {
+        return (season ? [season] : seasons).some(function(candidate) { return !!findTop(option, candidate); });
+      }) || years[0] || null;
+      season = season || seasons.find(function(option) { return hasPosts(year, option); })
+        || seasons.find(function(option) { return !!findTop(year, option); }) || seasons[0] || null;
+
+      const query = new URLSearchParams(window.location.search || "");
+      let selectedPrefecture = normalizePrefectureName(query.get("prefecture") || "");
+      let showAllPrefectures = false;
+      const select = document.getElementById("prefectureSelect");
+      const searchBtn = document.getElementById("surveySearchButton");
+
+      const topTextIds = ["surveyPageTitle", "surveyPageSubtitle", "surveyHeroTitle", "surveyHeroDescription"];
+      const originalTopText = topTextIds.map(function(id) {
+        const el = document.getElementById(id);
+        return el ? el.textContent : "";
+      });
+
+      function syncNegiQuery() {
+        const url = new URL(window.location.href);
+        [["survey_year", year && year.value], ["survey_season", season && season.key], ["prefecture", selectedPrefecture]]
+          .forEach(function(pair) {
+            if (pair[1]) url.searchParams.set(pair[0], pair[1]);
+            else url.searchParams.delete(pair[0]);
+          });
+        window.history.replaceState({}, "", url.toString());
+        syncSurveyPageIntro();
+      }
+
+      function renderTabs(rootId, options, active, key, label, onSelect) {
+        const root = document.getElementById(rootId);
+        if (!root) return;
+        root.replaceChildren();
+        root.style.flexWrap = "wrap";
+        options.forEach(function(option) {
+          const button = document.createElement("button");
+          const selected = option === active;
+          button.type = "button";
+          button.className = "selector-tab" + (selected ? " active" : "");
+          button.dataset[key] = option[key === "year" ? "value" : "key"];
+          button.textContent = option[label];
+          button.setAttribute("aria-pressed", String(selected));
+          button.addEventListener("click", function() {
+            if (option === active) return;
+            onSelect(option);
+            syncNegiQuery();
+            rerender();
+            const activeButton = Array.from(root.children).find(function(el) {
+              return el.getAttribute("aria-pressed") === "true";
+            });
+            if (activeButton) activeButton.focus({ preventScroll: true });
+          });
+          root.appendChild(button);
+        });
+        if (!options.length) root.textContent = "未登録";
+      }
+
+      function rerender() {
+        document.body.dataset.surveyYear = year ? year.value : "";
+        document.body.dataset.surveySeason = season ? season.key : "";
+        renderTabs("surveyYearTabs", years, year, "year", "label", function(value) { year = value; });
+        renderTabs("surveySeasonTabs", seasons, season, "season", "name", function(value) { season = value; });
+
+        // Do not keep stale aggregate figures or graphs after a filter change.
+        topTextIds.forEach(function(id, i) {
+          const el = document.getElementById(id);
+          if (el) el.textContent = originalTopText[i];
+        });
+        ["surveyTotalProducers", "surveyResponseRate"].forEach(function(id) {
+          const el = document.getElementById(id);
+          if (el) el.textContent = "—";
+        });
+        const root = document.getElementById("surveyTopDynamicContent");
+        if (root) {
+          const wrapper = root.closest(".survey-detail");
+          if (wrapper) wrapper.hidden = false;
+          root.innerHTML = '<p class="survey-top-empty">選択された年度・作型のアンケート集計結果は準備中です。</p>';
+        }
+        const entry = findTop(year, season);
+        if (entry) applySurveyTopEntry(entry);
+        const hasRegisteredSubtitle = Boolean(entry && entry.page_subtitle);
+        const subtitle = document.getElementById("surveyPageSubtitle");
+        const intro = document.getElementById("surveyPageIntro");
+        if (subtitle) subtitle.hidden = !hasRegisteredSubtitle;
+        if (intro) intro.hidden = hasRegisteredSubtitle;
+
+        const prefectureMap = buildPrefectureIndex(posts.filter(function(post) {
+          return matchesYear(post, year) && matchesSeason(post, season);
+        }));
+        updateStats(prefectureMap);
+        renderSelectOptions(prefectureMap, selectedPrefecture);
+        // A previously selected prefecture may have no articles in the new year/season.
+        // Retain it and display an empty result instead of silently changing the filter.
+        if (select && selectedPrefecture && !prefectureMap.has(selectedPrefecture)) {
+          const option = document.createElement("option");
+          option.value = selectedPrefecture;
+          option.textContent = selectedPrefecture;
+          option.selected = true;
+          select.appendChild(option);
+        }
+        if (select) select.value = selectedPrefecture;
+        renderPrefectureGroups(prefectureMap, function(prefName) {
+          selectedPrefecture = prefName;
+          showAllPrefectures = false;
+          syncNegiQuery();
+          rerender();
+          scrollToAssociations();
+        }, selectedPrefecture, showAllPrefectures);
+        renderAssociationList(prefectureMap, selectedPrefecture, showAllPrefectures || (!selectedPrefecture && !prefectureMap.size));
+      }
+
+      if (searchBtn && select) {
+        searchBtn.addEventListener("click", function() {
+          selectedPrefecture = normalizePrefectureName(select.value);
+          showAllPrefectures = !selectedPrefecture;
+          syncNegiQuery();
+          rerender();
+          scrollToAssociations();
+        });
+      }
+      rerender();
+    }
+
     async function run() {
       syncSurveyPageIntro();
       if (window.__JA_SURVEY_RENDERED__) return;
+      if (isNegiSurvey) {
+        if (negiSurveyStarted) return;
+        negiSurveyStarted = true;
+        try {
+          await runNegiSurvey();
+          window.__JA_SURVEY_RENDERED__ = true;
+        } catch (error) {
+          console.error("[JA部会アンケート] render failed:", error);
+          const section = document.getElementById("associationSection");
+          const empty = document.getElementById("associationEmptyMessage");
+          if (section) section.style.display = "";
+          if (empty) {
+            empty.hidden = false;
+            empty.textContent = "JA部会アンケートの読み込みに失敗しました。";
+          }
+        }
+        return;
+      }
       try {
         const posts = await loadSurveyData();
         const select = document.getElementById("prefectureSelect");
@@ -1603,7 +1839,9 @@ function renderGraphItems(items) {
           section_highlight: String(source.section_highlight || source.sectionHighlight || "").trim(),
           items: normalizeGraphItems(sourceItems)
         };
-      }).filter(function(graph){ return graph.items.length; });
+      }).filter(function(graph){
+        return graph.items.length || graph.section_text || graph.section_highlight;
+      });
 
       return {
         id: Number(entry.id || 0),
@@ -1751,11 +1989,20 @@ function renderGraphItems(items) {
 
     function renderSurveyTopContent(entry) {
       const root = document.getElementById("surveyTopDynamicContent");
-      if (!root || !entry || !entry.graphs.length) return;
+      if (!root || !entry) return;
 
-      const detailTitle = entry.detail_title || "部会アンケート詳細";
-      const detailSubtitle = entry.detail_subtitle || "アンケート集計結果";
-      const detailDescription = entry.detail_description || "全国の回答結果をもとに主な課題をまとめています。";
+      const wrapper = root.closest(".survey-detail");
+      const hasSections = entry.graphs.length > 0;
+      const hasOverview = Boolean(entry.detail_title || entry.detail_subtitle || entry.detail_description);
+      if (wrapper) wrapper.hidden = !hasSections && !hasOverview;
+      if (!hasSections && !hasOverview) {
+        root.replaceChildren();
+        return;
+      }
+
+      const detailTitle = entry.detail_title || (hasSections ? "部会アンケート詳細" : "");
+      const detailSubtitle = entry.detail_subtitle || (hasSections ? "アンケート集計結果" : "");
+      const detailDescription = entry.detail_description || (hasSections ? "全国の回答結果をもとに主な課題をまとめています。" : "");
 
       const icons = [
         '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"></path></svg>',
@@ -1768,6 +2015,10 @@ function renderGraphItems(items) {
         const sectionTextHtml = renderParagraphBlocks(graph.section_text);
         const sectionHighlightHtml = renderParagraphBlocks(graph.section_highlight);
         const hasTextContent = Boolean(sectionTextHtml || sectionHighlightHtml);
+        const hasChart = graph.items.length > 0;
+        const chartIndex = /^graph[1-4]$/.test(graph.id) ? Number(graph.id.slice(-1)) : index + 1;
+
+        if (!hasTextContent && !hasChart) return "";
 
         return `
           <div class="detail-section">
@@ -1775,26 +2026,26 @@ function renderGraphItems(items) {
               <div class="detail-section-icon">${icons[Math.min(index, icons.length - 1)] || icons[icons.length - 1]}</div>
               <h3 class="detail-section-title">${escapeHtmlLocal(sectionTitle)}</h3>
             </div>
-            <div class="detail-content${hasTextContent ? " has-text" : ""}">
-              <div class="detail-text${hasTextContent ? "" : " is-empty"}">
+            <div class="detail-content${hasTextContent ? " has-text" : ""}"${hasTextContent && hasChart ? "" : ' style="grid-template-columns: minmax(0, 1fr)"'}>
+              ${hasTextContent ? `<div class="detail-text">
                 ${sectionTextHtml}
                 ${sectionHighlightHtml ? `<div class="detail-highlight">${sectionHighlightHtml}</div>` : ""}
-              </div>
-              <div class="detail-chart">
-                <p class="chart-title-small">グラフ${index + 1}「${escapeHtmlLocal(graph.title)}」</p>
+              </div>` : ""}
+              ${hasChart ? `<div class="detail-chart">
+                <p class="chart-title-small">グラフ${chartIndex}「${escapeHtmlLocal(graph.title)}」</p>
                 <div class="simple-bar-chart">${renderGraphItems(graph.items)}</div>
-              </div>
+              </div>` : ""}
             </div>
           </div>`;
       });
 
       root.innerHTML = `
         <div class="survey-detail-header">
-          <h2 class="survey-detail-title">${escapeHtmlLocal(detailTitle)}</h2>
-          <p class="survey-detail-subtitle">${escapeHtmlLocal(detailSubtitle)}</p>
-          <p class="survey-detail-description">${escapeHtmlLocal(detailDescription)}</p>
+          ${detailTitle ? `<h2 class="survey-detail-title">${escapeHtmlLocal(detailTitle)}</h2>` : ""}
+          ${detailSubtitle ? `<p class="survey-detail-subtitle">${escapeHtmlLocal(detailSubtitle)}</p>` : ""}
+          ${detailDescription ? `<p class="survey-detail-description">${escapeHtmlLocal(detailDescription)}</p>` : ""}
         </div>
-        ${sections.join("") || '<div class="survey-top-empty">グラフデータがありません。</div>'}`;
+        ${sections.join("")}`;
     }
 
 
@@ -1819,6 +2070,8 @@ function renderGraphItems(items) {
       if (totalProducers) totalProducers.textContent = "—";
       if (responseRate) responseRate.textContent = "—";
       if (root) {
+        const wrapper = root.closest(".survey-detail");
+        if (wrapper) wrapper.hidden = false;
         root.innerHTML = '<div class="survey-top-empty">選択された年度・シーズンに一致する産地データTOPデータがありません。</div>';
       }
     }
@@ -9005,7 +9258,8 @@ if (typeof window.switchPestTab !== "function") {
   }
 
   async function renderNegiArticlePage(grid, posts) {
-    const types = await getNegiArticleTypesForPage();
+    const isVariety = document.body.classList.contains('page-variety');
+    const types = isVariety ? ['ネギ品種名鑑'] : await getNegiArticleTypesForPage();
     const search = document.querySelector('[data-negi-topic-search]');
     if (search && types.length === 1) {
       const field = document.createElement('input');
@@ -9018,11 +9272,27 @@ if (typeof window.switchPestTab !== "function") {
     const matchingPosts = (Array.isArray(posts) ? posts : []).filter((post) =>
       post && isNegiArticleType(post, types)
     );
-    if (!matchingPosts.length) return;
-
-    grid.replaceChildren(...matchingPosts.map((post) => buildArticleCard(post, null, post.article_type)));
     const empty = document.querySelector('[data-negi-articles-empty]');
-    if (empty) empty.hidden = true;
+    const render = () => {
+      const seasonId = Number(document.body.dataset.varietySeasonId || 0);
+      // An explicitly empty season_ids array (or missing metadata) must
+      // never match a default season. Compare the paper-specific IDs only.
+      const filtered = isVariety
+        ? matchingPosts.filter(post => seasonId > 0 && Array.isArray(post.season_ids)
+          && post.season_ids.some(id => Number(id) === seasonId))
+        : matchingPosts;
+      grid.replaceChildren(...filtered.map(post => buildArticleCard(post, null,
+        isVariety ? types[0] : post.article_type)));
+      if (empty) empty.hidden = filtered.length > 0;
+    };
+    if (isVariety) {
+      // Both JSON requests are async. Read current state and also listen for
+      // future tab changes, regardless of which request resolves first.
+      document.addEventListener('variety-season-changed', render);
+      if (document.body.dataset.varietySeasonReady === '1') render();
+    } else {
+      render();
+    }
   }
 
   async function initFeaturePage() {
@@ -9489,7 +9759,9 @@ if (typeof window.switchPestTab !== "function") {
           section_highlight: String(source.section_highlight || source.sectionHighlight || "").trim(),
           items: normalizeGraphItems(sourceItems)
         };
-      }).filter(function(graph){ return graph.items.length; });
+      }).filter(function(graph){
+        return graph.items.length || graph.section_text || graph.section_highlight;
+      });
 
       return {
         id: Number(entry.id || 0),
@@ -9637,11 +9909,20 @@ function renderGraphItems(items) {
 
     function renderSurveyTopContent(entry) {
       const root = document.getElementById("surveyTopDynamicContent");
-      if (!root || !entry || !entry.graphs.length) return;
+      if (!root || !entry) return;
 
-      const detailTitle = entry.detail_title || "部会アンケート詳細";
-      const detailSubtitle = entry.detail_subtitle || "アンケート集計結果";
-      const detailDescription = entry.detail_description || "全国の回答結果をもとに主な課題をまとめています。";
+      const wrapper = root.closest(".survey-detail");
+      const hasSections = entry.graphs.length > 0;
+      const hasOverview = Boolean(entry.detail_title || entry.detail_subtitle || entry.detail_description);
+      if (wrapper) wrapper.hidden = !hasSections && !hasOverview;
+      if (!hasSections && !hasOverview) {
+        root.replaceChildren();
+        return;
+      }
+
+      const detailTitle = entry.detail_title || (hasSections ? "部会アンケート詳細" : "");
+      const detailSubtitle = entry.detail_subtitle || (hasSections ? "アンケート集計結果" : "");
+      const detailDescription = entry.detail_description || (hasSections ? "全国の回答結果をもとに主な課題をまとめています。" : "");
 
       const icons = [
         '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"></path></svg>',
@@ -9654,6 +9935,10 @@ function renderGraphItems(items) {
         const sectionTextHtml = renderParagraphBlocks(graph.section_text);
         const sectionHighlightHtml = renderParagraphBlocks(graph.section_highlight);
         const hasTextContent = Boolean(sectionTextHtml || sectionHighlightHtml);
+        const hasChart = graph.items.length > 0;
+        const chartIndex = /^graph[1-4]$/.test(graph.id) ? Number(graph.id.slice(-1)) : index + 1;
+
+        if (!hasTextContent && !hasChart) return "";
 
         return `
           <div class="detail-section">
@@ -9661,26 +9946,26 @@ function renderGraphItems(items) {
               <div class="detail-section-icon">${icons[Math.min(index, icons.length - 1)] || icons[icons.length - 1]}</div>
               <h3 class="detail-section-title">${escapeHtmlLocal(sectionTitle)}</h3>
             </div>
-            <div class="detail-content${hasTextContent ? " has-text" : ""}">
-              <div class="detail-text${hasTextContent ? "" : " is-empty"}">
+            <div class="detail-content${hasTextContent ? " has-text" : ""}"${hasTextContent && hasChart ? "" : ' style="grid-template-columns: minmax(0, 1fr)"'}>
+              ${hasTextContent ? `<div class="detail-text">
                 ${sectionTextHtml}
                 ${sectionHighlightHtml ? `<div class="detail-highlight">${sectionHighlightHtml}</div>` : ""}
-              </div>
-              <div class="detail-chart">
-                <p class="chart-title-small">グラフ${index + 1}「${escapeHtmlLocal(graph.title)}」</p>
+              </div>` : ""}
+              ${hasChart ? `<div class="detail-chart">
+                <p class="chart-title-small">グラフ${chartIndex}「${escapeHtmlLocal(graph.title)}」</p>
                 <div class="simple-bar-chart">${renderGraphItems(graph.items)}</div>
-              </div>
+              </div>` : ""}
             </div>
           </div>`;
       });
 
       root.innerHTML = `
         <div class="survey-detail-header">
-          <h2 class="survey-detail-title">${escapeHtmlLocal(detailTitle)}</h2>
-          <p class="survey-detail-subtitle">${escapeHtmlLocal(detailSubtitle)}</p>
-          <p class="survey-detail-description">${escapeHtmlLocal(detailDescription)}</p>
+          ${detailTitle ? `<h2 class="survey-detail-title">${escapeHtmlLocal(detailTitle)}</h2>` : ""}
+          ${detailSubtitle ? `<p class="survey-detail-subtitle">${escapeHtmlLocal(detailSubtitle)}</p>` : ""}
+          ${detailDescription ? `<p class="survey-detail-description">${escapeHtmlLocal(detailDescription)}</p>` : ""}
         </div>
-        ${sections.join("") || '<div class="survey-top-empty">グラフデータがありません。</div>'}`;
+        ${sections.join("")}`;
     }
 
 
@@ -9705,6 +9990,8 @@ function renderGraphItems(items) {
       if (totalProducers) totalProducers.textContent = "—";
       if (responseRate) responseRate.textContent = "—";
       if (root) {
+        const wrapper = root.closest(".survey-detail");
+        if (wrapper) wrapper.hidden = false;
         root.innerHTML = '<div class="survey-top-empty">選択された年度・シーズンに一致する産地データTOPデータがありません。</div>';
       }
     }
@@ -9954,6 +10241,9 @@ JA Survey Year + Season Switching
 
 (function(){
   if (!document.body || !document.body.classList.contains("page-survey")) return;
+
+  // Negi renders both selectors together with its paper-specific survey results.
+  if (document.body.hasAttribute("data-negi-survey")) return;
 
   const yearTabsRoot = document.getElementById("surveyYearTabs");
   const seasonTabs = Array.from(document.querySelectorAll("#surveySeasonTabs .selector-tab"));

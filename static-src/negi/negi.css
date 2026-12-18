@@ -74,6 +74,78 @@ body.page-feature {
   font-size: 1.125rem;
 }
 
+/* Reserve empty tracks so sparse article lists never stretch one tile. */
+body.page-variety .negi-related-articles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 599px) {
+  body.page-variety .negi-related-articles {
+    gap: 0.5rem;
+  }
+
+  body.page-variety .negi-related-articles .article-card {
+    padding: 0.5rem;
+  }
+}
+
+@media (min-width: 900px) {
+  body.page-variety .negi-related-articles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1200px) {
+  body.page-variety .negi-related-articles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Negi variety article cards use shared markup outside page-feature. */
+body.page-variety .negi-related-articles .article-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+body.page-variety .negi-related-articles .article-card-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+body.page-variety .negi-related-articles .article-card-content {
+  min-width: 0;
+  padding-top: 0.75rem;
+}
+
+body.page-variety .negi-related-articles .article-card-title {
+  margin: 0.4rem 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+body.page-variety .negi-related-articles .article-card-subtitle {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+body.page-variety .negi-related-articles .article-card-arrow {
+  align-self: flex-end;
+  margin-top: auto;
+  padding-top: 0.5rem;
+  color: var(--accent);
+}
+
+body.page-variety .negi-related-articles .article-card-arrow svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  max-width: 20px;
+  max-height: 20px;
+}
+
 #highlight .left-hero > .mark {
   border-color: #367C4833;
 }
