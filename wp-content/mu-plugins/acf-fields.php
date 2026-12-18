@@ -2146,6 +2146,38 @@ add_action('init', function () {
   }
 }, 20);
 
+// Display the paper already selected in JA survey TOP settings. Read only:
+// match the static exporter's existing ACF/meta and legacy category resolution.
+add_filter('manage_ja_survey_top_posts_columns', function ($columns) {
+  $result = [];
+  foreach ($columns as $key => $label) {
+    if ($key === 'date') {
+      $result['survey_target_paper'] = '対象紙面';
+    }
+    $result[$key] = $label;
+  }
+  if (!isset($result['survey_target_paper'])) {
+    $result['survey_target_paper'] = '対象紙面';
+  }
+  return $result;
+});
+
+add_action('manage_ja_survey_top_posts_custom_column', function ($column, $post_id) {
+  if ($column !== 'survey_target_paper') return;
+  $paper = function_exists('get_field') ? get_field('survey_target_paper', $post_id) : '';
+  if (!is_string($paper) || trim($paper) === '') {
+    $paper = get_post_meta($post_id, 'survey_target_paper', true);
+  }
+  $paper = sanitize_title(is_string($paper) ? $paper : '');
+  if ($paper === '') {
+    $legacy_terms = get_the_terms($post_id, 'category');
+    if ($legacy_terms && !is_wp_error($legacy_terms) && isset($legacy_terms[0])) {
+      $paper = sanitize_title((string) $legacy_terms[0]->slug);
+    }
+  }
+  echo esc_html($paper !== '' ? $paper : '—');
+}, 10, 2);
+
 add_action('admin_menu', function () {
   remove_submenu_page('edit.php?post_type=ja_survey_top', 'edit-tags.php?taxonomy=category&amp;post_type=ja_survey_top');
   remove_submenu_page('edit.php?post_type=ja_survey_top', 'edit-tags.php?taxonomy=category&post_type=ja_survey_top');
@@ -2423,12 +2455,47 @@ function tomato_get_variety_points_option_name(): string {
   return 'tomato_variety_points_settings';
 }
 
-function tomato_get_variety_points_season_labels(string $paper): array {
-  if ($paper === 'negi') {
-    return ['summer-autumn' => '春夏', 'winter-spring' => '秋冬'];
+/**
+ * The existing two editorial content keys remain unchanged. Once split,
+ * bind them to the default term IDs, not the editable labels or slugs.
+ * Additional terms get their own stable term-ID-based content keys.
+ */
+function tomato_get_variety_season_definitions(string $paper): array {
+  $legacy = ['winter-spring' => '冬春', 'summer-autumn' => '夏秋'];
+  $split = get_option('tomato_paper_seasons_split_v3', []);
+  $definitions = [];
+  if (!empty($split) && function_exists('tomato_get_seasons_for_paper')) {
+    $ids = (array) ($split['default_term_ids'][$paper] ?? []);
+    $terms = tomato_get_seasons_for_paper($paper);
+    $by_id = [];
+    foreach ($terms as $term) $by_id[(int) $term->term_id] = $term;
+    foreach ($legacy as $key => $label) {
+      $id = (int) ($ids[$key] ?? 0);
+      if (!isset($by_id[$id])) continue;
+      $term = $by_id[$id];
+      $definitions[$key] = ['key' => $key, 'id' => $id, 'slug' => $term->slug, 'name' => $term->name];
+      unset($by_id[$id]);
+    }
+    // Keep stable order for the two existing slots; append new terms by ID.
+    ksort($by_id, SORT_NUMERIC);
+    foreach ($by_id as $id => $term) {
+      $key = 'term-' . $id;
+      $definitions[$key] = ['key' => $key, 'id' => $id, 'slug' => $term->slug, 'name' => $term->name];
+    }
+    return $definitions;
   }
 
-  return ['winter-spring' => '冬春', 'summer-autumn' => '夏秋'];
+  // Compatibility during rollout, before paper-seasons split has run.
+  foreach ($legacy as $key => $label) {
+    $term = get_term_by('slug', $key, 'season');
+    $definitions[$key] = ['key' => $key, 'id' => $term instanceof WP_Term ? (int) $term->term_id : 0,
+      'slug' => $key, 'name' => $term instanceof WP_Term ? $term->name : $label];
+  }
+  return $definitions;
+}
+
+function tomato_get_variety_points_season_labels(string $paper): array {
+  return array_map(static function ($season) { return $season['name']; }, tomato_get_variety_season_definitions($paper));
 }
 
 function tomato_get_available_papers_for_variety_points(): array {
@@ -2544,8 +2611,8 @@ function tomato_variety_points_paper_has_registered_content($paper_data): bool {
     return false;
   }
 
-  foreach (['winter-spring', 'summer-autumn'] as $season_slug) {
-    $season_data = isset($paper_data[$season_slug]) && is_array($paper_data[$season_slug]) ? $paper_data[$season_slug] : [];
+  foreach ($paper_data as $season_data) {
+    if (!is_array($season_data)) continue;
     $heading = isset($season_data['_heading']) && is_array($season_data['_heading']) ? $season_data['_heading'] : [];
     $heading_title = isset($heading['title']) ? trim((string) $heading['title']) : '';
     $heading_subtitle = isset($heading['subtitle']) ? trim((string) $heading['subtitle']) : '';
@@ -2583,29 +2650,14 @@ function tomato_get_registered_variety_points_papers(): array {
       continue;
     }
 
-    if (!tomato_variety_points_paper_has_registered_content($paper_data)) {
-      continue;
-    }
-
-    $normalized_paper = tomato_normalize_variety_points_settings([$paper_slug => $paper_data]);
-    $normalized_payload = $normalized_paper[$paper_slug] ?? [];
-    if ($normalized_payload === tomato_get_default_variety_points_payload()) {
-      continue;
-    }
-
+    if (!is_array($paper_data)) continue;
     $season_labels = [];
-    $default_payload = tomato_get_default_variety_points_payload();
     foreach (tomato_get_variety_points_season_labels($paper_slug) as $season_slug => $season_label) {
-      $normalized_season = isset($normalized_payload[$season_slug]) && is_array($normalized_payload[$season_slug]) ? $normalized_payload[$season_slug] : [];
-      $default_season = isset($default_payload[$season_slug]) && is_array($default_payload[$season_slug]) ? $default_payload[$season_slug] : [];
-
-      $has_content = $paper_slug === 'negi'
-        ? tomato_variety_points_paper_has_registered_content([$season_slug => $normalized_season])
-        : $normalized_season !== $default_season;
-      if ($has_content) {
+      if (tomato_variety_points_paper_has_registered_content([$season_slug => ($paper_data[$season_slug] ?? [])])) {
         $season_labels[] = $season_label;
       }
     }
+    if (!$season_labels) continue;
 
     $registered[$paper_slug] = [
       'label' => (string) ($papers[$paper_slug] ?? $paper_slug),
@@ -2650,9 +2702,8 @@ function tomato_normalize_variety_points_settings($settings): array {
   foreach ($papers as $paper_slug => $paper_label) {
     $paper_data = isset($settings[$paper_slug]) && is_array($settings[$paper_slug]) ? $settings[$paper_slug] : [];
     $normalized[$paper_slug] = [];
-    $use_tomato_defaults = $paper_slug !== 'negi';
-
     foreach (array_keys(tomato_get_variety_points_season_labels($paper_slug)) as $season_slug) {
+      $use_tomato_defaults = $paper_slug !== 'negi' && isset($defaults[$season_slug]);
       $season_data = isset($paper_data[$season_slug]) && is_array($paper_data[$season_slug]) ? $paper_data[$season_slug] : [];
       $normalized[$paper_slug][$season_slug] = [];
 
@@ -2755,15 +2806,24 @@ function tomato_render_variety_points_settings_page(): void {
     check_admin_referer('tomato_save_variety_points', 'tomato_variety_points_nonce');
 
     if ($selected_paper === '') {
-      $selected_paper = array_key_first($papers);
+      wp_die('対象新聞を選択してください。');
     }
 
     $existing = tomato_get_raw_variety_points_settings();
-    $posted = isset($_POST['variety_points']) && is_array($_POST['variety_points']) ? $_POST['variety_points'] : [];
-    $paper_payload = [$selected_paper => $posted];
-    $normalized_paper_payload = tomato_normalize_variety_points_settings($paper_payload);
-
-    $existing[$selected_paper] = $normalized_paper_payload[$selected_paper] ?? tomato_get_default_variety_points_payload();
+    $posted = isset($_POST['variety_points']) && is_array($_POST['variety_points']) ? wp_unslash($_POST['variety_points']) : [];
+    $saved = isset($existing[$selected_paper]) && is_array($existing[$selected_paper]) ? $existing[$selected_paper] : [];
+    $allowed = tomato_get_variety_points_season_labels($selected_paper);
+    foreach ($allowed as $season_key => $label) {
+      if (!isset($posted[$season_key]) || !is_array($posted[$season_key])) continue;
+      $previous = isset($saved[$season_key]) && is_array($saved[$season_key]) ? $saved[$season_key] : [];
+      $candidate = array_replace($previous, $posted[$season_key]);
+      $normalized = tomato_normalize_variety_points_settings([$selected_paper => [$season_key => $candidate]]);
+      if (isset($normalized[$selected_paper][$season_key])) {
+        $saved[$season_key] = $normalized[$selected_paper][$season_key];
+      }
+    }
+    // Keep other papers, deleted season records and legacy editorial content.
+    $existing[$selected_paper] = $saved;
     update_option(tomato_get_variety_points_option_name(), $existing, false);
 
     if (class_exists('Tomato_Auto_Static_Build_Queue')) {
@@ -2822,6 +2882,7 @@ function tomato_render_variety_points_settings_page(): void {
 
   $paper_settings = tomato_get_variety_points_for_paper($selected_paper);
   $season_labels = tomato_get_variety_points_season_labels($selected_paper);
+  $season_definitions = tomato_get_variety_season_definitions($selected_paper);
 
   echo '<hr class="wp-header-end">';
   echo '<p><a href="' . esc_url($base_url) . '">&larr; 一覧へ戻る</a></p>';
@@ -2831,9 +2892,13 @@ function tomato_render_variety_points_settings_page(): void {
   wp_nonce_field('tomato_save_variety_points', 'tomato_variety_points_nonce');
   echo '<input type="hidden" name="selected_paper" value="' . esc_attr((string) $selected_paper) . '">';
 
+  echo '<p>SEASONマスタでこの新聞に登録した作型が表示されます。<a href="' . esc_url(admin_url('edit-tags.php?taxonomy=season')) . '">SEASONマスタを編集</a></p>';
+  if (!$season_labels) echo '<p>対象新聞にSEASONが登録されていません。</p>';
   foreach ($season_labels as $season_slug => $season_label) {
     echo '<div style="background:#fff; border:1px solid #dcdcde; padding:20px; margin-bottom:24px;">';
     echo '<h2 style="margin-top:0;">SEASON: ' . esc_html($season_label) . '</h2>';
+    $definition = $season_definitions[$season_slug];
+    echo '<p class="description">ID: ' . intval($definition['id']) . ' / ' . esc_html($definition['slug']) . '</p>';
     $max_cards = ($season_slug === 'winter-spring') ? 2 : 4;
     $heading = $paper_settings[$season_slug]['_heading'] ?? ['title' => '', 'subtitle' => ''];
     $expert_intro = $paper_settings[$season_slug]['_expert_intro'] ?? ['text' => ''];

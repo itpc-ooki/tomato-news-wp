@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="../style.css" />
   <link rel="icon" href="/static/ichigo/assets/images/favicon.ico" type="image/x-icon">
   <link rel="shortcut icon" href="/static/ichigo/assets/images/favicon.ico" type="image/x-icon">
+  <link rel="stylesheet" href="./variety-display.css?v=fit-v9" />
 </head>
 <body class="page-variety">
 
@@ -86,7 +87,7 @@
     </section>
 
     <!-- Tabs -->
-    <section class="content-section">
+    <section class="content-section" data-variety-master-section hidden>
       <div class="variety-tabs">
         <ul class="tab-list" role="tablist" aria-label="品種カテゴリ">
           <li><button class="tab-button active" type="button" data-tab="all" role="tab" aria-selected="true">全品種検索</button></li>
@@ -99,7 +100,7 @@
     </section>
 
     <!-- Search & Filter -->
-    <section class="search-section" aria-label="検索フィルター">
+    <section class="search-section" aria-label="検索フィルター" data-variety-master-section hidden>
       <div class="search-controls">
         <div class="search-bar">
           <span class="search-icon" aria-hidden="true">🔍</span>
@@ -149,8 +150,14 @@
       </div>
     </section>
 
+    <section class="content-section variety-display-image" aria-labelledby="variety-display-image-title" data-variety-display-image hidden>
+      <h2 class="section-title" id="variety-display-image-title">品種一覧</h2>
+      <a class="variety-display-image-link" data-variety-display-image-link target="_blank" rel="noopener noreferrer"></a>
+      <p class="variety-display-image-help">画像をクリックすると拡大表示できます。</p>
+    </section>
+
     <!-- Results -->
-    <section class="content-section">
+    <section class="content-section" data-variety-master-section hidden>
       <div class="results-header">
         <div class="results-count">
           <span id="resultsCount">検索結果: <strong>0</strong> 品種</span>
@@ -188,6 +195,6 @@
   <script src="../app.js"></script>
 
   <!-- Variety page logic -->
-  <script src="../variety.js"></script>
+  <script src="./variety.js?v=display-v8"></script>
 </body>
 </html>

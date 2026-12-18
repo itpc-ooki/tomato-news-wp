@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="./negi.css">
 </head>
 
-<body class="page-survey" data-survey-clean-url>
+<body class="page-survey" data-survey-clean-url data-negi-survey>
 
 <div id="header-container"></div>
 <!-- <div id="kwbar-container"></div> -->
@@ -76,7 +76,7 @@ YEAR / SEASON SELECTOR
 <div class="selector-group">
 <div class="selector-label">年度</div>
 
-<div class="selector-tabs" id="surveyYearTabs">
+<div class="selector-tabs" id="surveyYearTabs" role="group" aria-label="年度">
 
 
 </div>
@@ -86,10 +86,7 @@ YEAR / SEASON SELECTOR
 <div class="selector-group">
 <div class="selector-label">作型</div>
 
-<div class="selector-tabs" id="surveySeasonTabs">
-
-<button class="selector-tab active" data-season="winter">冬春</button>
-<button class="selector-tab" data-season="summer">夏秋</button>
+<div class="selector-tabs" id="surveySeasonTabs" role="group" aria-label="作型">
 
 </div>
 

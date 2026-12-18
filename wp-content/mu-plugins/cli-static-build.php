@@ -813,8 +813,6 @@ private static function sync_uploads_assets(): void {
 
       if (!empty($existing_items)) {
         $items = $existing_items;
-      } elseif ($paper !== 'negi') {
-        return;
       }
     }
 
@@ -825,30 +823,22 @@ private static function sync_uploads_assets(): void {
           'summer-autumn' => [],
         ];
 
-    $variety_headings = [
-      'winter-spring' => isset($point_cards['winter-spring']['_heading']) && is_array($point_cards['winter-spring']['_heading'])
-        ? $point_cards['winter-spring']['_heading']
-        : [],
-      'summer-autumn' => isset($point_cards['summer-autumn']['_heading']) && is_array($point_cards['summer-autumn']['_heading'])
-        ? $point_cards['summer-autumn']['_heading']
-        : [],
-    ];
-
-    $expert_intro = [
-      'winter-spring' => isset($point_cards['winter-spring']['_expert_intro']) && is_array($point_cards['winter-spring']['_expert_intro'])
-        ? $point_cards['winter-spring']['_expert_intro']
-        : [],
-      'summer-autumn' => isset($point_cards['summer-autumn']['_expert_intro']) && is_array($point_cards['summer-autumn']['_expert_intro'])
-        ? $point_cards['summer-autumn']['_expert_intro']
-        : [],
-    ];
+    $season_definitions = tomato_get_variety_season_definitions($paper);
+    $variety_headings = [];
+    $expert_intro = [];
+    foreach ($point_cards as $key => $entry) {
+      $variety_headings[$key] = $entry['_heading'] ?? [];
+      $expert_intro[$key] = $entry['_expert_intro'] ?? [];
+    }
 
     $payload = [
       'paper' => $paper,
       'updated_at' => current_time('mysql'),
-      'point_cards' => $point_cards,
-      'variety_headings' => $variety_headings,
-      'expert_intro' => $expert_intro,
+      'seasons' => array_values($season_definitions),
+      'display' => tomato_get_variety_display_payload($paper, $season_definitions),
+      'point_cards' => (object) $point_cards,
+      'variety_headings' => (object) $variety_headings,
+      'expert_intro' => (object) $expert_intro,
       'items' => $items,
     ];
     $json = wp_json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
@@ -895,9 +885,17 @@ private static function sync_uploads_assets(): void {
     // so new files under /static-src/{paper}/ are automatically published without code changes.
     self::rcopy($src, $dst);
 
+    // Variety settings work on every paper even when only one paper is synced.
+    if (is_file($src . '/variety.html')) {
+      foreach (['variety.js', 'variety-display.css'] as $asset) {
+        if (!copy(self::static_src_root() . '/' . $asset, $dst . '/' . $asset)) {
+          throw new RuntimeException('Could not copy variety asset: ' . $asset);
+        }
+      }
+    }
     if ($paper === 'negi') {
       // Publish the script with Negi because the queue syncs paper folders independently.
-      foreach (['app.js', 'auth.js', 'variety.js'] as $asset) {
+      foreach (['app.js', 'auth.js'] as $asset) {
         if (!copy(self::static_src_root() . '/' . $asset, $dst . '/' . $asset)) {
           throw new RuntimeException('Could not copy Negi asset: ' . $asset);
         }
@@ -1083,17 +1081,26 @@ $list = [];
           }
         }
 
-        // season (taxonomy: season)
-        // Single-select in admin, but we safely take the first term if multiple exist.
-        // e.g. "冬春" / "夏秋"
+        // The legacy relationships are retained in WP for rollback, but
+        // must never act as assignments to another paper's season.
         $season_terms = wp_get_post_terms($post_id, 'season', ['fields' => 'all']);
-        $season = null;
-        $season_slug = null;
-        if (!is_wp_error($season_terms) && !empty($season_terms)) {
-          $st = $season_terms[0];
-          $season = isset($st->name) ? $st->name : null;
-          $season_slug = isset($st->slug) ? $st->slug : null;
+        $season_terms = is_wp_error($season_terms) ? [] : $season_terms;
+        $split = get_option('tomato_paper_seasons_split_v3', []);
+        if (!empty($split)) {
+          $season_terms = array_values(array_filter($season_terms, static function ($term) use ($paper) {
+            return in_array($paper, tomato_get_season_papers($term), true);
+          }));
         }
+        $default_ids = (array) ($split['default_term_ids'][$paper] ?? []);
+        $season_ids = array_values(array_map(static function ($term) { return (int) $term->term_id; }, $season_terms));
+        $season_names = array_values(array_map(static function ($term) { return (string) $term->name; }, $season_terms));
+        $season_slugs = array_values(array_map(static function ($term) { return (string) $term->slug; }, $season_terms));
+        $season_keys = array_values(array_map(static function ($term) use ($default_ids) {
+          $key = array_search((int) $term->term_id, $default_ids, true);
+          return $key !== false ? $key : (string) $term->slug;
+        }, $season_terms));
+        $season = $season_names[0] ?? null;
+        $season_slug = $season_keys[0] ?? null;
 
         // survey_year (taxonomy: survey_year / アンケート年度)
         // Single-select in admin.
@@ -1297,6 +1304,10 @@ $list[] = [
           'article_tags' => $article_tags,
           'season' => $season,
           'season_slug' => $season_slug,
+          'season_ids' => $season_ids,
+          'seasons' => $season_names,
+          'season_slugs' => $season_slugs,
+          'season_keys' => $season_keys,
           'survey_year' => $survey_year,
           'survey_year_slug' => $survey_year_slug,
           'variety_category' => $variety_category,
@@ -1315,6 +1326,15 @@ $list[] = [
           'member_scope' => $free_viewable ? 'free' : 'member',
           'is_survey_sample' => $is_survey_sample ? 1 : 0,
         ];
+
+        if ($paper === 'negi') {
+          // Preserve every selected survey year, including multi-year posts.
+          $list[count($list) - 1]['survey_year_slugs'] = is_wp_error($survey_year_terms)
+            ? []
+            : array_values(array_unique(array_map(static function ($term) {
+                return (string) $term->slug;
+              }, $survey_year_terms)));
+        }
 
         // detail json
         // Reference materials / writer (ACF recommended, fallback to post meta)
@@ -1435,6 +1455,10 @@ $list[] = [
           'article_tags' => $article_tags,
           'season' => $season,
           'season_slug' => $season_slug,
+          'season_ids' => $season_ids,
+          'seasons' => $season_names,
+          'season_slugs' => $season_slugs,
+          'season_keys' => $season_keys,
           'survey_year' => $survey_year,
           'survey_year_slug' => $survey_year_slug,
           'variety_category' => $variety_category,
@@ -1493,7 +1517,13 @@ $list[] = [
         : [];
 
       $is_survey = false;
-      if ($article_type_name === '産地データ大全') {
+      if ($paper === 'negi') {
+        // Negi has its own article type. Match all assigned types, not only the first.
+        $negi_names = ['ＪＡ部会アンケート', 'JA部会アンケート'];
+        $is_survey = in_array('negi-ja-division-survey', $article_type_slugs, true)
+          || in_array($article_type_name, $negi_names, true)
+          || !empty(array_intersect($negi_names, $article_type_names));
+      } elseif ($article_type_name === '産地データ大全') {
         $is_survey = true;
       } elseif (in_array('産地データ大全', $article_type_names, true)) {
         $is_survey = true;
@@ -1537,7 +1567,14 @@ $list[] = [
         'survey_year_slug' => isset($item['survey_year_slug']) ? (string) $item['survey_year_slug'] : '',
         'season' => isset($item['season']) ? (string) $item['season'] : '',
         'season_slug' => isset($item['season_slug']) ? (string) $item['season_slug'] : '',
+        'season_ids' => $item['season_ids'] ?? [],
+        'seasons' => $item['seasons'] ?? [],
+        'season_slugs' => $item['season_slugs'] ?? [],
+        'season_keys' => $item['season_keys'] ?? [],
       ];
+      if ($paper === 'negi') {
+        $survey_list[count($survey_list) - 1]['survey_year_slugs'] = $item['survey_year_slugs'] ?? [];
+      }
     }
 
     usort($survey_list, function($a, $b) {
@@ -2272,6 +2309,11 @@ $list[] = [
       'items' => array_values($items),
       'year_options' => self::get_visible_survey_year_options(),
     ];
+
+    if ($paper === 'negi') {
+      // Same term IDs and stable keys used by the paper-specific variety selector.
+      $payload['season_options'] = array_values(tomato_get_variety_season_definitions($paper));
+    }
 
     $path = $static_paper_root . '/survey-top.json';
     file_put_contents($path, wp_json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));

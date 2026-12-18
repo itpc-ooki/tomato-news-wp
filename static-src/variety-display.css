@@ -1,0 +1,27 @@
+/* Only applies to the display sections of variety.html. */
+body.page-variety [data-variety-master-section][hidden],
+body.page-variety [data-variety-display-image][hidden] {
+  display: none !important;
+}
+body.page-variety .variety-display-image-link {
+  display: block;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 6px;
+}
+body.page-variety .variety-display-image-link img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  /* Override the shared square/cropped image styling for variety charts only. */
+  aspect-ratio: auto;
+  object-fit: contain;
+  object-position: center;
+  border-radius: inherit;
+}
+body.page-variety .variety-display-image-help {
+  color: var(--muted, #64748b);
+  font-size: .875rem;
+  margin: .75rem 0 0;
+  text-align: right;
+}

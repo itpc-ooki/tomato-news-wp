@@ -254,6 +254,11 @@ add_action('init', function () {
   if (!taxonomy_exists('season')) {
     return;
   }
+  // After splitting, SEASON definitions belong to the client-managed master.
+  // Do not recreate deleted or renamed legacy default slugs automatically.
+  if (get_option('tomato_paper_seasons_split_v3', false)) {
+    return;
+  }
 
   $defaults = [
     ['name' => '冬春', 'slug' => 'winter-spring'],
