@@ -3744,9 +3744,11 @@ async function renderNewsSection(posts, paper) {
   }
 
   const totalSlots = 8;
-  const prToUse = prItems.slice(0, totalSlots);
+  const ichigoPrSlots = paperSlug === "ichigo" ? [1, 3, 4, 6, 7] : null;
+  // The exported list already applies the per-paper limit.
+  const prToUse = prItems.slice();
   const prCount = prToUse.length;
-  const maxNews = Math.max(0, totalSlots - prCount);
+  const maxNews = totalSlots - Math.min(prCount, ichigoPrSlots?.length ?? totalSlots);
   const newsToShow = newsPosts.slice(0, maxNews);
 
   const negiEmpty = document.getElementById('negi-news-empty');
@@ -3808,6 +3810,21 @@ async function renderNewsSection(posts, paper) {
   // - first PR goes right after the first news card when news exists
   // - remaining PR cards stay at the end
   grid.innerHTML = "";
+
+  if (ichigoPrSlots) {
+    // PR positions (zero-based) on a four-column desktop grid:
+    // row 1: columns 2, 4; row 2: columns 1, 3, 4.
+    // When news is scarce, collapse unused positions instead of inserting blanks.
+    for (let slot = 0; slot < totalSlots; slot++) {
+      if (ichigoPrSlots.includes(slot) && prToUse.length) {
+        grid.appendChild(buildNativePrCard(prToUse.shift()));
+      } else if (newsToShow.length) {
+        grid.appendChild(buildNewsCard(newsToShow.shift()));
+      }
+    }
+    prToUse.forEach(pr => grid.appendChild(buildNativePrCard(pr)));
+    return;
+  }
 
   const firstNews = newsToShow.length > 0 ? newsToShow[0] : null;
   const remainingNews = newsToShow.length > 1 ? newsToShow.slice(1) : [];
@@ -3935,7 +3952,7 @@ async function renderNewsSection(posts, paper) {
 
   function getLatestPublishedAdsForMobileHighlight(placements) {
     // placements.json is exported with post_status=publish, so this list already excludes unpublished ads.
-    return (Array.isArray(placements && placements.ads) ? placements.ads : []).slice(0, 3);
+    return Array.isArray(placements && placements.ads) ? placements.ads : [];
   }
 
   function buildMobileHighlightAd(item) {
@@ -7099,7 +7116,15 @@ async function loadAndRenderPlacementsJson(paper) {
     // Top page (index.html) -> fill .vtile + SP lanes .tile
     if (hasVtiles) {
       const url = `/static/${paper}/posts.json`;
-      const posts = await fetchJson(url);
+      let posts;
+      try {
+        posts = await fetchJson(url);
+      } catch (error) {
+        if (paper !== "ichigo") throw error;
+        // A missing Ichigo article feed must not hide published PR ads.
+        console.warn("[homepage] posts.json load failed:", error);
+        posts = [];
+      }
       // Negi advertisement articles have their own homepage section.
       const highlightPosts = paper === 'negi' && Array.isArray(posts)
         ? posts.filter(post => !Array.isArray(post && post.article_type_slugs) ||

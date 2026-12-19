@@ -500,12 +500,19 @@ private static function sync_uploads_assets(): void {
       'menu_hidden' => $menu_hidden,
     ];
 
+    $paper_term = get_term_by('slug', $paper, 'paper');
     foreach ($buckets as $key => $cfg) {
+      $limit = (int) $cfg['limit'];
+      $type_term = get_term_by('slug', $cfg['type_slug'], 'ad_type');
+      if ($paper_term instanceof WP_Term && $type_term instanceof WP_Term &&
+          function_exists('tomato_get_ad_type_export_limit')) {
+        $limit = tomato_get_ad_type_export_limit((int) $type_term->term_id, (int) $paper_term->term_id, $limit);
+      }
 
       $q = new WP_Query([
         'post_type'      => 'ad_item',
         'post_status'    => 'publish',
-        'posts_per_page' => (int) $cfg['limit'],
+        'posts_per_page' => $limit > 0 ? $limit : -1,
         'orderby'        => 'menu_order',
         'order'          => 'ASC',
         'tax_query'      => [
