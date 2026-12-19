@@ -210,19 +210,22 @@ self::lock();
     $map = [
       'tomato' => 'tomato',
       'negi' => 'negi',
-      'leek' => 'negi',
       'ichigo' => 'ichigo',
 
       'トマト' => 'tomato',
       'トマト新聞' => 'tomato',
+      'とまと' => 'tomato',
+      'とまと新聞' => 'tomato',
       'ねぎ' => 'negi',
       'ネギ' => 'negi',
       'ネギ新聞' => 'negi',
       'ねぎ新聞' => 'negi',
-      'リーク' => 'negi',
+      '葱' => 'negi',
       'いちご' => 'ichigo',
       'イチゴ' => 'ichigo',
       '苺' => 'ichigo',
+      'いちご新聞' => 'ichigo',
+      'イチゴ新聞' => 'ichigo',
     ];
 
     if (isset($map[$decoded])) {
