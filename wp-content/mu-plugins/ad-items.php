@@ -20,6 +20,166 @@ if (!defined('ABSPATH')) {
 
 const TOMATO_ADTYPE_LIMIT_META_KEY = 'tomato_ad_type_limit_per_paper';
 
+// Explicit newspaper/type overrides. The legacy term metadata and export
+// limits remain untouched when no override is configured.
+const TOMATO_ADTYPE_OVERRIDES_META_KEY = 'tomato_ad_type_paper_limit_overrides';
+
+function tomato_get_ad_type_override(int $type_id, int $paper_id): ?int {
+  $overrides = get_term_meta($type_id, TOMATO_ADTYPE_OVERRIDES_META_KEY, true);
+  if (!is_array($overrides) || !array_key_exists($paper_id, $overrides)) return null;
+  $value = filter_var($overrides[$paper_id], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+  return $value === false ? null : $value;
+}
+
+// Preserve the existing shared publish limit (including blank = unlimited).
+function tomato_get_ad_type_publish_limit(int $type_id, int $paper_id): int {
+  $override = tomato_get_ad_type_override($type_id, $paper_id);
+  if ($override !== null) return $override;
+  $saved = get_term_meta($type_id, TOMATO_ADTYPE_LIMIT_META_KEY, true);
+  return is_numeric($saved) ? max(0, (int) $saved) : 0;
+}
+
+function tomato_get_ad_type_export_limit(int $type_id, int $paper_id, int $legacy_limit): int {
+  return tomato_get_ad_type_override($type_id, $paper_id) ?? $legacy_limit;
+}
+
+function tomato_ad_override_papers(): array {
+  $terms = get_terms(['taxonomy' => 'paper', 'hide_empty' => false]);
+  if (is_wp_error($terms)) return [];
+  return array_values(array_filter($terms, static function ($term) {
+    return in_array($term->slug, ['tomato', 'ichigo', 'negi'], true);
+  }));
+}
+
+function tomato_ad_override_types(): array {
+  $terms = get_terms(['taxonomy' => 'ad_type', 'hide_empty' => false]);
+  return is_wp_error($terms) ? [] : $terms;
+}
+
+add_action('admin_menu', static function () {
+  add_submenu_page(
+    'edit.php?post_type=ad_item',
+    '新聞別広告枠の上限設定',
+    '新聞別上限設定',
+    'manage_categories',
+    'newspaper-ad-limits',
+    'tomato_render_newspaper_ad_limits'
+  );
+});
+
+function tomato_render_newspaper_ad_limits(): void {
+  if (!current_user_can('manage_categories')) wp_die('権限がありません。');
+  $papers = tomato_ad_override_papers();
+  $types = tomato_ad_override_types();
+  $requested = isset($_GET['paper_id']) && is_scalar($_GET['paper_id']) ? absint($_GET['paper_id']) : 0;
+  $paper = null;
+  foreach ($papers as $candidate) {
+    if ((int) $candidate->term_id === $requested) $paper = $candidate;
+  }
+  $paper = $paper ?? ($papers[0] ?? null);
+  echo '<div class="wrap"><h1>新聞別広告枠の上限設定</h1>';
+  if (!$paper) {
+    echo '<p>対象紙が登録されていません。</p></div>';
+    return;
+  }
+  $base = admin_url('edit.php?post_type=ad_item&page=newspaper-ad-limits');
+  echo '<nav class="nav-tab-wrapper">';
+  foreach ($papers as $candidate) {
+    $active = $candidate->term_id === $paper->term_id ? ' nav-tab-active' : '';
+    echo '<a class="nav-tab' . $active . '" href="' . esc_url(add_query_arg('paper_id', $candidate->term_id, $base)) . '">' . esc_html($candidate->name) . '</a>';
+  }
+  echo '</nav>';
+  if (isset($_GET['updated']) && $_GET['updated'] === '1') {
+    echo '<div class="notice notice-success is-dismissible"><p>新聞別上限設定を保存しました。</p></div>';
+  }
+  echo '<p>空欄（灰色の数字）は従来の上限設定を使用します。数字を入力するとこの新聞・枠タイプだけの上限になります。0 は制限なしです。既存の広告は削除・非公開にしません。</p>';
+  echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+  echo '<input type="hidden" name="action" value="tomato_save_newspaper_ad_limits">';
+  echo '<input type="hidden" name="paper_id" value="' . esc_attr($paper->term_id) . '">';
+  wp_nonce_field('tomato_save_newspaper_ad_limits_' . $paper->term_id);
+  // Display the inherited limits without pre-filling a submitted override.
+  // The static display defaults mirror build_placements_json() in cli-static-build.php.
+  $legacy_export_limits = [
+    'ads' => 3,
+    'pr' => 2,
+    'sponsor_ad' => 4,
+    'sponsor_video' => 3,
+    'sponsors' => 100,
+  ];
+  $format_limit = static function (int $limit): string {
+    return $limit === 0 ? '制限なし' : $limit . '件';
+  };
+  echo '<table class="form-table"><tbody>';
+  foreach ($types as $type) {
+    if (!current_user_can('edit_term', $type->term_id)) continue;
+    $value = tomato_get_ad_type_override((int) $type->term_id, (int) $paper->term_id);
+    $saved = get_term_meta($type->term_id, TOMATO_ADTYPE_LIMIT_META_KEY, true);
+    $default_publish = is_numeric($saved) ? max(0, (int) $saved) : 0;
+    $default_export = $legacy_export_limits[$type->slug] ?? null;
+
+    if ($default_export !== null && $default_publish === $default_export) {
+      $placeholder = (string) $default_publish;
+      $description = '従来の上限：' . $format_limit($default_publish) . '（公開・サイト表示）';
+    } else {
+      $placeholder = '空欄で従来設定';
+      $description = '従来の上限：公開 ' . $format_limit($default_publish) . ' ／ サイト表示 ' .
+        ($default_export === null ? '対象外' : $format_limit($default_export));
+    }
+    echo '<tr><th><label for="ad_override_' . esc_attr($type->term_id) . '">' . esc_html($type->name) . '</label></th>';
+    echo '<td><input type="number" min="0" step="1" id="ad_override_' . esc_attr($type->term_id) . '" name="limits[' . esc_attr($type->term_id) . ']" value="' . esc_attr($value === null ? '' : (string) $value) . '" placeholder="' . esc_attr($placeholder) . '" aria-describedby="ad_override_default_' . esc_attr($type->term_id) . '">';
+    echo '<p class="description" id="ad_override_default_' . esc_attr($type->term_id) . '">' . esc_html($description) . '</p></td></tr>';
+  }
+  echo '</tbody></table>';
+  submit_button('変更を保存');
+  echo '</form></div>';
+}
+
+add_action('admin_post_tomato_save_newspaper_ad_limits', static function () {
+  if (!current_user_can('manage_categories')) wp_die('権限がありません。');
+  $paper_id = isset($_POST['paper_id']) && is_scalar($_POST['paper_id']) ? absint($_POST['paper_id']) : 0;
+  check_admin_referer('tomato_save_newspaper_ad_limits_' . $paper_id);
+  $paper = null;
+  foreach (tomato_ad_override_papers() as $candidate) {
+    if ((int) $candidate->term_id === $paper_id) $paper = $candidate;
+  }
+  if (!$paper || !isset($_POST['limits']) || !is_array($_POST['limits'])) wp_die('設定が不正です。');
+
+  // Validate the complete submission before making any metadata updates.
+  $updates = [];
+  foreach (tomato_ad_override_types() as $type) {
+    $id = (int) $type->term_id;
+    if (!array_key_exists($id, $_POST['limits'])) continue;
+    if (!current_user_can('edit_term', $id)) wp_die('権限がありません。');
+    $raw = $_POST['limits'][$id];
+    if (!is_string($raw)) wp_die('上限数が不正です。');
+    $raw = wp_unslash($raw);
+    $value = $raw === '' ? null : filter_var($raw, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+    if ($value === false) wp_die('上限数は0以上の整数を入力してください。');
+    if ($value !== tomato_get_ad_type_override($id, $paper_id)) $updates[$id] = $value;
+  }
+
+  foreach ($updates as $id => $value) {
+    $overrides = get_term_meta($id, TOMATO_ADTYPE_OVERRIDES_META_KEY, true);
+    if (!is_array($overrides)) $overrides = [];
+    if ($value === null) unset($overrides[$paper_id]);
+    else $overrides[$paper_id] = $value;
+    if ($overrides) update_term_meta($id, TOMATO_ADTYPE_OVERRIDES_META_KEY, $overrides);
+    else delete_term_meta($id, TOMATO_ADTYPE_OVERRIDES_META_KEY);
+    if (tomato_get_ad_type_override($id, $paper_id) !== $value) wp_die('上限設定を保存できませんでした。');
+  }
+
+  // Saving dedicated term metadata avoids the all-paper edited_term hook.
+  if ($updates && class_exists('Tomato_Auto_Static_Build_Queue')) {
+    Tomato_Auto_Static_Build_Queue::request_build([$paper->slug], 'newspaper_ad_limits_saved');
+  }
+  wp_safe_redirect(add_query_arg(
+    ['post_type' => 'ad_item', 'page' => 'newspaper-ad-limits', 'paper_id' => $paper_id, 'updated' => '1'],
+    admin_url('edit.php')
+  ));
+  exit;
+});
+
+
 add_action('init', function () {
 
   // ---------------------------------------------------------------------------
@@ -211,8 +371,15 @@ add_filter('manage_ad_type_custom_column', function ($content, $column_name, $te
   $limit = get_term_meta($term_id, TOMATO_ADTYPE_LIMIT_META_KEY, true);
   $limit = is_numeric($limit) ? (int) $limit : 0;
 
-  // 0/empty = unlimited
-  return $limit > 0 ? (string) $limit : '—';
+  // 0/empty = unlimited (legacy shared publish limit).
+  $labels = [$limit > 0 ? (string) $limit : '—'];
+  foreach (tomato_ad_override_papers() as $paper) {
+    $override = tomato_get_ad_type_override((int) $term_id, (int) $paper->term_id);
+    if ($override !== null) {
+      $labels[] = $paper->name . ': ' . ($override === 0 ? '制限なし' : (string) $override);
+    }
+  }
+  return implode('<br>', array_map('esc_html', $labels));
 }, 10, 3);
 
 //
@@ -472,12 +639,15 @@ add_filter('wp_insert_post_data', function ($data, $postarr) {
     return $data;
   }
 
-  // Read limit from ad_type term meta
-  $limit = get_term_meta($ad_type_term_id, TOMATO_ADTYPE_LIMIT_META_KEY, true);
-  $limit = is_numeric($limit) ? (int) $limit : 0;
-
-  // 0/empty => unlimited
+  $override = tomato_get_ad_type_override($ad_type_term_id, $paper_term_id);
+  $limit = tomato_get_ad_type_publish_limit($ad_type_term_id, $paper_term_id);
   if ($limit <= 0) return $data;
+
+  // Lowering an explicit limit never unpublishes an already-published ad
+  // when editing it in its existing paper/type bucket.
+  if ($override !== null && $post_id > 0 && get_post_status($post_id) === 'publish' &&
+      tomato_get_selected_term_id_from_post('paper', $post_id) === $paper_term_id &&
+      tomato_get_selected_term_id_from_post('ad_type', $post_id) === $ad_type_term_id) return $data;
 
   $count = tomato_count_published_ad_items($paper_term_id, $ad_type_term_id, $post_id);
 
